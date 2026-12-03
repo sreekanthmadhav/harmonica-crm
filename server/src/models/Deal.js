@@ -1,0 +1,86 @@
+import mongoose from 'mongoose';
+import { DEAL_STAGES, DEAL_STAGE_KEYS, BILLING_CYCLES } from '../config/pipeline.js';
+import { ObjectId, ownerField, baseOptions } from './common.js';
+
+const lineItemSchema = new mongoose.Schema({
+  product: { type: ObjectId, ref: 'Product' },
+  name: { type: String, required: true },
+  type: { type: String, default: 'device' },
+  quantity: { type: Number, default: 1, min: 0 },
+  unitPrice: { type: Number, default: 0, min: 0 },
+  discountPct: { type: Number, default: 0, min: 0, max: 100 },
+  billingCycle: { type: String, enum: BILLING_CYCLES, default: 'one_time' },
+});
+
+const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
+
+const dealSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    account: { type: ObjectId, ref: 'Account', index: true },
+    contact: { type: ObjectId, ref: 'Contact' },
+    lead: { type: ObjectId, ref: 'Lead' },
+    stage: { type: String, enum: DEAL_STAGE_KEYS, default: 'discovery', index: true },
+    probability: { type: Number, min: 0, max: 100 },
+    expectedCloseDate: Date,
+    items: [lineItemSchema],
+    oneTimeValue: { type: Number, default: 0 },
+    mrr: { type: Number, default: 0 },
+    firstYearValue: { type: Number, default: 0 },
+    amountOverride: Number,
+    currency: { type: String, default: 'INR' },
+    useCases: [String],
+    sites: Number,
+    devices: Number,
+    source: String,
+    nextStep: String,
+    lostReason: String,
+    competitorNotes: String,
+    tags: [String],
+    owner: ownerField,
+    createdBy: { type: ObjectId, ref: 'User' },
+    stageChangedAt: Date,
+    stageHistory: [{ stage: String, at: Date, by: { type: ObjectId, ref: 'User' } }],
+    wonAt: Date,
+    lostAt: Date,
+  },
+  baseOptions,
+);
+
+/** Recompute device (one-time) value, monthly recurring revenue and first-year value. */
+dealSchema.methods.recalculate = function recalculate() {
+  let oneTime = 0;
+  let mrr = 0;
+  let devices = 0;
+  for (const it of this.items || []) {
+    const line = it.quantity * it.unitPrice * (1 - (it.discountPct || 0) / 100);
+    if (it.billingCycle === 'one_time') oneTime += line;
+    else mrr += line / MONTHS[it.billingCycle];
+    if (it.type === 'device') devices += it.quantity;
+  }
+  this.oneTimeValue = Math.round(oneTime);
+  this.mrr = Math.round(mrr);
+  this.firstYearValue = this.amountOverride ?? Math.round(oneTime + mrr * 12);
+  if (devices && !this.devices) this.devices = devices;
+};
+
+dealSchema.pre('save', function preSave(next) {
+  this.recalculate();
+  const def = DEAL_STAGES.find((s) => s.key === this.stage);
+  const useStageDefault = this.isNew ? this.probability == null : this.isModified('stage') && !this.isModified('probability');
+  if (def && useStageDefault) this.probability = def.probability;
+  if (this.isNew || this.isModified('stage')) {
+    this.stageChangedAt = new Date();
+    if (this.stage === 'won' && !this.wonAt) this.wonAt = new Date();
+    if (this.stage === 'lost' && !this.lostAt) this.lostAt = new Date();
+  }
+  next();
+});
+
+dealSchema.virtual('weightedValue').get(function weighted() {
+  return Math.round(((this.firstYearValue || 0) * (this.probability || 0)) / 100);
+});
+
+dealSchema.index({ name: 'text' });
+
+export default mongoose.model('Deal', dealSchema);

@@ -1,0 +1,193 @@
+import { useEffect, useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { Pencil, Trash2, Plus, X, Save, Trophy, XCircle, Check } from 'lucide-react';
+import { useFetch } from '../api/hooks.js';
+import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { RecordDrawer } from '../components/RecordForm.jsx';
+import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, Empty, Modal } from '../components/ui.jsx';
+import Timeline from '../components/Timeline.jsx';
+import { dealFields } from '../lib/schemas.js';
+import { STAGE_COLOR } from '../lib/constants.js';
+import { inr, date, titleCase, personName, dateTime } from '../lib/format.js';
+
+const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
+
+function StageStepper({ deal, stages, onMove, canEdit }) {
+  const open = stages.filter((s) => !['won', 'lost'].includes(s.key));
+  const idx = open.findIndex((s) => s.key === deal.stage);
+  const closed = ['won', 'lost'].includes(deal.stage);
+  return (
+    <div className="card p-1.5 flex flex-wrap gap-1 mb-4">
+      {open.map((s, i) => {
+        const done = closed ? deal.stage === 'won' : i < idx;
+        const current = s.key === deal.stage;
+        return (
+          <button key={s.key} disabled={!canEdit} onClick={() => onMove(s.key)}
+            className={`flex-1 min-w-[110px] h-10 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition ${current ? 'text-white' : done ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50'}`}
+            style={current ? { background: STAGE_COLOR[s.key] } : undefined}>
+            {done && <Check size={14} />}{s.label}
+          </button>
+        );
+      })}
+      <div className="flex gap-1 ml-auto">
+        <button disabled={!canEdit} onClick={() => onMove('won')} className={`btn h-10 ${deal.stage === 'won' ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'}`}><Trophy size={15} /> Won</button>
+        <button disabled={!canEdit} onClick={() => onMove('lost')} className={`btn h-10 ${deal.stage === 'lost' ? 'bg-neutral-500 text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}><XCircle size={15} /> Lost</button>
+      </div>
+    </div>
+  );
+}
+
+function LineItems({ deal, onSaved, canEdit }) {
+  const toast = useToast();
+  const { data: products } = useFetch('/products', { active: true, limit: 200 });
+  const [items, setItems] = useState(deal.items || []);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { setItems(deal.items || []); setDirty(false); }, [deal]);
+
+  const update = (i, patch) => { setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x))); setDirty(true); };
+  const add = (pid) => {
+    const p = products.data.find((x) => x._id === pid);
+    if (!p) return;
+    setItems((xs) => [...xs, { product: p._id, name: p.name, type: p.type, quantity: 1, unitPrice: p.price, discountPct: 0, billingCycle: p.billingCycle }]);
+    setDirty(true);
+  };
+  const save = async () => {
+    try {
+      await api.patch(`/deals/${deal._id}`, { items: items.map((x) => ({ ...x, product: x.product?._id || x.product })) });
+      toast('Quote updated');
+      onSaved();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const lineTotal = (x) => x.quantity * x.unitPrice * (1 - (x.discountPct || 0) / 100);
+  const oneTime = items.filter((x) => x.billingCycle === 'one_time').reduce((a, x) => a + lineTotal(x), 0);
+  const mrr = items.filter((x) => x.billingCycle !== 'one_time').reduce((a, x) => a + lineTotal(x) / MONTHS[x.billingCycle], 0);
+
+  return (
+    <Section title="Quote: devices, plans & services" action={dirty && <button className="btn-primary btn-sm" onClick={save}><Save size={14} /> Save quote</button>} bodyClass="px-5 pb-5 pt-3">
+      <div className="overflow-x-auto -mx-5">
+        <table className="w-full text-sm">
+          <thead><tr><th className="th">Item</th><th className="th w-24 text-right">Qty</th><th className="th w-36 text-right">Unit ₹</th><th className="th w-20 text-right">Disc %</th><th className="th w-28">Billing</th><th className="th w-28 text-right">Total</th><th className="th w-8" /></tr></thead>
+          <tbody>
+            {items.map((x, i) => (
+              <tr key={i}>
+                <td className="td"><div className="font-medium">{x.name}</div><Badge className={x.type === 'subscription' ? 'bg-brand-50 text-brand-700 border-brand-100' : x.type === 'service' ? 'bg-amber-50 text-amber-700 border-amber-200' : undefined}>{x.type}</Badge></td>
+                <td className="td text-right">{canEdit ? <input type="number" min={0} className="input !h-8 text-right" value={x.quantity} onChange={(e) => update(i, { quantity: Number(e.target.value) })} /> : x.quantity}</td>
+                <td className="td text-right">{canEdit ? <input type="number" min={0} className="input !h-8 text-right" value={x.unitPrice} onChange={(e) => update(i, { unitPrice: Number(e.target.value) })} /> : inr(x.unitPrice)}</td>
+                <td className="td text-right">{canEdit ? <input type="number" min={0} max={100} className="input !h-8 text-right" value={x.discountPct} onChange={(e) => update(i, { discountPct: Number(e.target.value) })} /> : x.discountPct}</td>
+                <td className="td text-neutral-600">{titleCase(x.billingCycle)}</td>
+                <td className="td text-right font-medium tabular-nums">{inr(lineTotal(x))}</td>
+                <td className="td">{canEdit && <button className="p-1 hover:bg-neutral-100 rounded" onClick={() => { setItems((xs) => xs.filter((_, j) => j !== i)); setDirty(true); }}><X size={14} /></button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!items.length && <div className="text-sm text-neutral-400 py-4">No items yet. Add gateways, meters, nodes, cloud plans and services.</div>}
+      {canEdit && (
+        <div className="flex items-center gap-2 mt-3">
+          <Plus size={15} className="text-neutral-400" />
+          <select className="input max-w-sm" value="" onChange={(e) => add(e.target.value)}>
+            <option value="">Add a product or plan…</option>
+            {['device', 'subscription', 'service'].map((t) => (
+              <optgroup key={t} label={titleCase(t)}>
+                {products?.data?.filter((p) => p.type === t).map((p) => <option key={p._id} value={p._id}>{p.name} · {inr(p.price)}{p.billingCycle !== 'one_time' ? `/${p.billingCycle.replace('ly', '')}` : ''}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-3 mt-5">
+        <div className="rounded-lg bg-neutral-50 p-3"><div className="text-[12px] text-neutral-500">One-time (hardware + services)</div><div className="text-lg font-semibold tabular-nums">{inr(oneTime)}</div></div>
+        <div className="rounded-lg bg-brand-50 p-3"><div className="text-[12px] text-brand-700">Recurring (MRR)</div><div className="text-lg font-semibold tabular-nums text-brand-700">{inr(mrr)}<span className="text-sm font-normal">/mo</span></div></div>
+        <div className="rounded-lg bg-ink text-white p-3"><div className="text-[12px] text-neutral-400">First-year value</div><div className="text-lg font-semibold tabular-nums">{inr(deal.amountOverride ?? oneTime + mrr * 12)}</div></div>
+      </div>
+      <div className="text-[11.5px] text-neutral-400 mt-2">Prices exclude GST. {deal.amountOverride != null && 'First-year value is overridden on the deal.'}</div>
+    </Section>
+  );
+}
+
+export default function DealDetail() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { can, meta } = useAuth();
+  const { data: deal, loading, reload } = useFetch(`/deals/${id}`);
+  const [edit, setEdit] = useState(false);
+  const [lost, setLost] = useState(false);
+  const [reason, setReason] = useState('');
+  const canEdit = can('deals', 'update');
+
+  if (loading && !deal) return <PageLoader />;
+  if (!deal) return <Empty title="Deal not found" />;
+
+  const move = async (stage, lostReason) => {
+    if (stage === deal.stage) return;
+    if (stage === 'lost' && !lostReason) { setReason(''); setLost(true); return; }
+    try {
+      await api.patch(`/deals/${id}/stage`, { stage, lostReason });
+      toast(stage === 'won' ? 'Deal won! Subscriptions and onboarding task created.' : `Moved to ${titleCase(stage)}`);
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader back={{ to: '/deals', label: 'Pipeline' }} title={deal.name}
+        subtitle={<>{deal.account && <Link to={`/accounts/${deal.account._id}`} className="hover:underline">{deal.account.name}</Link>}{deal.contact && <> · {personName(deal.contact)}</>}</>}
+        actions={<>
+          {can('deals', 'delete') && <button className="btn-ghost" onClick={async () => { if (window.confirm('Delete deal?')) { await api.del(`/deals/${id}`); nav('/deals'); } }}><Trash2 size={15} /></button>}
+          {canEdit && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
+        </>} />
+      <StageStepper deal={deal} stages={meta.dealStages} onMove={move} canEdit={canEdit} />
+      {deal.stage === 'lost' && deal.lostReason && <div className="card p-3 mb-4 text-sm !bg-neutral-50">Lost: {deal.lostReason}</div>}
+
+      <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
+        <div className="space-y-4 min-w-0">
+          <LineItems deal={deal} onSaved={reload} canEdit={canEdit} />
+          <Timeline kind="deal" id={id} refs={{ deal: id, account: deal.account?._id, contact: deal.contact?._id }} to={deal.contact} />
+        </div>
+        <div className="space-y-4">
+          <Section title="Deal">
+            <InfoRow label="Probability">{deal.probability}%</InfoRow>
+            <InfoRow label="Weighted value">{inr(deal.weightedValue)}</InfoRow>
+            <InfoRow label="Expected close">{date(deal.expectedCloseDate)}</InfoRow>
+            <InfoRow label="Sites / devices">{[deal.sites, deal.devices].map((v) => v ?? '—').join(' / ')}</InfoRow>
+            <InfoRow label="Source">{titleCase(deal.source)}</InfoRow>
+            <InfoRow label="Owner">{deal.owner && <span className="inline-flex items-center gap-2"><Avatar user={deal.owner} size={20} />{deal.owner.name}</span>}</InfoRow>
+            <InfoRow label="Next step">{deal.nextStep}</InfoRow>
+            {deal.useCases?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-3">{deal.useCases.map((u) => <Badge key={u}>{u}</Badge>)}</div>}
+          </Section>
+          {deal.contact && (
+            <Section title="Main contact">
+              <Link to={`/contacts/${deal.contact._id}`} className="font-medium hover:underline">{personName(deal.contact)}</Link>
+              <div className="text-sm text-neutral-500 mt-1">{deal.contact.email}</div>
+              <div className="text-sm text-neutral-500">{deal.contact.phone}</div>
+            </Section>
+          )}
+          {deal.competitorNotes && <Section title="Competition (internal)"><p className="text-sm text-neutral-600 whitespace-pre-line">{deal.competitorNotes}</p></Section>}
+          <Section title="Stage history">
+            {[...(deal.stageHistory || [])].reverse().map((h, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm py-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLOR[h.stage] }} />
+                <span className="font-medium">{titleCase(h.stage)}</span>
+                <span className="text-neutral-400 ml-auto text-[12px]">{dateTime(h.at)}</span>
+              </div>
+            ))}
+          </Section>
+        </div>
+      </div>
+
+      <RecordDrawer open={edit} onClose={() => setEdit(false)} title="Edit deal" endpoint="/deals" fields={dealFields} record={deal} onSaved={reload} transform={(b) => { delete b.stage; return b; }} />
+      <Modal open={lost} onClose={() => setLost(false)} title="Why was this deal lost?" footer={<><button className="btn-outline" onClick={() => setLost(false)}>Cancel</button><button className="btn-primary" disabled={!reason} onClick={() => { setLost(false); move('lost', reason); }}>Mark lost</button></>}>
+        <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Price, budget deferred, chose another vendor…" />
+      </Modal>
+    </div>
+  );
+}

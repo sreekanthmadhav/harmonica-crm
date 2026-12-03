@@ -1,0 +1,53 @@
+import { useAuth } from '../context/AuthContext.jsx';
+import ListPage from '../components/ListPage.jsx';
+import { leadFields } from '../lib/schemas.js';
+import { OwnerCell, StatusBadge, Badge } from '../components/ui.jsx';
+import { LEAD_STATUS_STYLE } from '../lib/constants.js';
+import { inr, titleCase, relative } from '../lib/format.js';
+import { useFetch } from '../api/hooks.js';
+
+export function ScoreBar({ score = 0 }) {
+  const color = score >= 70 ? '#16a34a' : score >= 40 ? '#f9a825' : '#a3a3a3';
+  return (
+    <span className="inline-flex items-center gap-2" title={`Score ${score}`}>
+      <span className="h-1.5 w-14 rounded-full bg-neutral-100 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${score}%`, background: color }} /></span>
+      <span className="text-[12px] tabular-nums text-neutral-500">{score}</span>
+    </span>
+  );
+}
+
+export default function Leads() {
+  const { meta, can } = useAuth();
+  const { data: users } = useFetch(can('users', 'read') ? '/users' : null);
+  return (
+    <ListPage
+      title="Leads"
+      kicker="Sell"
+      subtitle="Every enquiry from the website, WhatsApp, expos, auditors and referrals"
+      endpoint="/leads"
+      resource="leads"
+      createLabel="New lead"
+      fields={leadFields}
+      defaults={{ status: 'new', source: 'website', score: 30, consent: { email: true, whatsapp: false } }}
+      linkTo={(r) => `/leads/${r._id}`}
+      filters={[
+        { key: 'status', label: 'Status', options: (meta?.leadStatuses || []).map((s) => ({ value: s, label: titleCase(s) })) },
+        { key: 'source', label: 'Source', options: (meta?.leadSources || []).map((s) => ({ value: s, label: titleCase(s) })) },
+        { key: 'industry', label: 'Industry', options: meta?.industries || [] },
+        ...(users?.data ? [{ key: 'owner', label: 'Owner', options: [{ value: 'me', label: 'Me' }, ...users.data.map((u) => ({ value: u._id, label: u.name }))] }] : []),
+      ]}
+      columns={[
+        { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium">{r.name}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
+        { key: 'company', label: 'Company', render: (r) => <div><div>{r.company}</div><div className="text-[12px] text-neutral-500">{[r.industry, r.city].filter(Boolean).join(' · ')}</div></div>, csv: (r) => r.company },
+        { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} styles={LEAD_STATUS_STYLE} />, csv: (r) => r.status },
+        { key: 'source', label: 'Source', render: (r) => <Badge>{titleCase(r.source)}</Badge>, csv: (r) => r.source },
+        { key: 'score', label: 'Score', render: (r) => <ScoreBar score={r.score} />, csv: (r) => r.score },
+        { key: 'estimatedValue', label: 'Est. value', className: 'text-right', render: (r) => <span className="tabular-nums">{inr(r.estimatedValue, { compact: true })}</span>, csv: (r) => r.estimatedValue },
+        { key: 'nextFollowUpAt', label: 'Follow-up', render: (r) => (r.nextFollowUpAt ? <span className={new Date(r.nextFollowUpAt) < new Date() && r.status !== 'converted' ? 'text-brand-600 font-medium' : 'text-neutral-600'}>{relative(r.nextFollowUpAt)}</span> : <span className="text-neutral-300">—</span>), csv: (r) => r.nextFollowUpAt },
+        { key: 'owner', label: 'Owner', render: (r) => <OwnerCell user={r.owner} />, csv: (r) => r.owner?.name },
+        { key: 'email', label: 'Email', className: 'hidden', csv: (r) => r.email, render: () => null },
+        { key: 'phone', label: 'Phone', className: 'hidden', csv: (r) => r.phone, render: () => null },
+      ]}
+    />
+  );
+}

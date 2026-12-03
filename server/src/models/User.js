@@ -1,0 +1,40 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { ROLE_KEYS } from '../config/roles.js';
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ROLE_KEYS, default: 'sales', index: true },
+    title: String,
+    phone: String,
+    territory: String,
+    manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    active: { type: Boolean, default: true },
+    avatarColor: { type: String, default: '#CC0000' },
+    targets: {
+      monthlyRevenue: { type: Number, default: 0 },
+      monthlyDeals: { type: Number, default: 0 },
+    },
+    lastLoginAt: Date,
+  },
+  { timestamps: true },
+);
+
+userSchema.methods.setPassword = async function setPassword(password) {
+  this.passwordHash = await bcrypt.hash(password, 10);
+};
+userSchema.methods.checkPassword = function checkPassword(password) {
+  return bcrypt.compare(password, this.passwordHash);
+};
+userSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    delete ret.passwordHash;
+    delete ret.__v;
+    return ret;
+  },
+});
+
+export default mongoose.model('User', userSchema);

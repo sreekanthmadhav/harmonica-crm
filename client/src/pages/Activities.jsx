@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus, Check, Clock } from 'lucide-react';
+import { useFetch } from '../api/hooks.js';
+import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { RecordDrawer } from '../components/RecordForm.jsx';
+import { Avatar, Badge, Empty, PageHeader, PageLoader, Tabs, FilterChips } from '../components/ui.jsx';
+import { ACTIVITY_ICON } from '../components/Timeline.jsx';
+import { activityFields } from '../lib/schemas.js';
+import { dateTime, relative, titleCase, personName } from '../lib/format.js';
+
+const PRIORITY = { high: 'bg-red-50 text-red-700 border-red-200', low: 'bg-neutral-50 text-neutral-500 border-neutral-200' };
+
+export default function Activities() {
+  const { session } = useAuth();
+  const [tab, setTab] = useState('today');
+  const [owner, setOwner] = useState(session.role.scope === 'own' ? '' : 'me');
+  const [type, setType] = useState('');
+  const [editing, setEditing] = useState(null);
+  const params = { owner, type, limit: 100, ...(tab === 'done' ? { done: true, sort: '-completedAt' } : { due: tab }) };
+  const { data, loading, reload } = useFetch('/activities', params);
+
+  const toggle = async (a) => {
+    await api.patch(`/activities/${a._id}`, { done: !a.done });
+    reload();
+  };
+
+  const rows = data?.data || [];
+  return (
+    <div>
+      <PageHeader kicker="Sell" title="Tasks & activities" subtitle="Calls, site visits, demos and follow-ups"
+        actions={<button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} /> New activity</button>} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'overdue', label: 'Overdue' }, { value: 'today', label: 'Due today' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'done', label: 'Completed' }]} />
+        <div className="flex gap-3 mb-4">
+          <FilterChips value={type} onChange={setType} allLabel="All types" options={['call', 'meeting', 'site_visit', 'demo', 'task'].map((t) => ({ value: t, label: titleCase(t) }))} />
+          {session.role.scope !== 'own' && <FilterChips value={owner} onChange={setOwner} allLabel={session.role.scope === 'team' ? 'Team' : 'Everyone'} options={[{ value: 'me', label: 'Mine' }]} />}
+        </div>
+      </div>
+      <div className="card">
+        {loading && !data ? <PageLoader /> : rows.length ? rows.map((a) => {
+          const Icon = ACTIVITY_ICON[a.type] || Clock;
+          const late = !a.done && a.dueAt && new Date(a.dueAt) < new Date();
+          const rel = a.deal ? { to: `/deals/${a.deal._id}`, label: a.deal.name } : a.lead ? { to: `/leads/${a.lead._id}`, label: `${personName(a.lead)} · ${a.lead.company || ''}` } : a.account ? { to: `/accounts/${a.account._id}`, label: a.account.name } : a.contact ? { to: `/contacts/${a.contact._id}`, label: personName(a.contact) } : null;
+          return (
+            <div key={a._id} className="flex items-center gap-3 px-4 py-3 border-b border-neutral-100 last:border-0 hover:bg-neutral-50 group">
+              <button onClick={() => toggle(a)} className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 ${a.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-neutral-300 hover:border-ink'}`}>{a.done && <Check size={13} strokeWidth={3} />}</button>
+              <div className="h-8 w-8 rounded-lg bg-neutral-100 flex items-center justify-center shrink-0"><Icon size={15} className="text-neutral-600" /></div>
+              <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(a)}>
+                <div className={`text-sm font-medium truncate ${a.done ? 'line-through text-neutral-400' : ''}`}>{a.subject}</div>
+                <div className="text-[12px] text-neutral-500 truncate">{titleCase(a.type)}{a.system && ' · automated'}{a.notes && ` · ${a.notes}`}</div>
+              </button>
+              {rel && <Link to={rel.to} className="hidden md:block text-[12.5px] text-neutral-600 hover:text-brand-700 truncate max-w-[260px]">{rel.label}</Link>}
+              {a.priority !== 'normal' && <Badge className={PRIORITY[a.priority]}>{a.priority}</Badge>}
+              <span className={`text-[12px] w-28 text-right ${late ? 'text-brand-600 font-medium' : 'text-neutral-500'}`} title={dateTime(a.dueAt)}>{a.done ? relative(a.completedAt) : a.dueAt ? relative(a.dueAt) : '—'}</span>
+              <Avatar user={a.owner} size={24} />
+            </div>
+          );
+        }) : <Empty title={tab === 'overdue' ? 'Nothing overdue' : 'No activities'} hint="Nice work. Plan the next touchpoint from any lead or deal." />}
+      </div>
+      <RecordDrawer open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?._id ? 'Edit activity' : 'New activity'} endpoint="/activities" fields={activityFields} record={editing?._id ? editing : null} defaults={{ type: 'call', priority: 'normal', dueAt: new Date(Date.now() + 3600_000).toISOString() }} onSaved={reload}
+        transform={(b) => { ['lead', 'deal', 'account', 'contact'].forEach((k) => delete b[k]); return b; }} />
+    </div>
+  );
+}

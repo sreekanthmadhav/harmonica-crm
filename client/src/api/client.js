@@ -1,0 +1,42 @@
+const TOKEN_KEY = 'harmonica_crm_token';
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+export class ApiError extends Error {
+  constructor(status, message, details) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+const BASE = import.meta.env.VITE_API_URL || '/api';
+
+export async function api(path, { method = 'GET', body, params } = {}) {
+  const url = new URL(BASE + path, window.location.origin);
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
+    });
+  }
+  const headers = { 'Content-Type': 'application/json' };
+  const token = tokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) {
+    tokenStore.clear();
+    window.dispatchEvent(new Event('auth:logout'));
+  }
+  if (!res.ok) throw new ApiError(res.status, data.error || `Request failed (${res.status})`, data.details);
+  return data;
+}
+
+api.get = (p, params) => api(p, { params });
+api.post = (p, body) => api(p, { method: 'POST', body });
+api.patch = (p, body) => api(p, { method: 'PATCH', body });
+api.del = (p) => api(p, { method: 'DELETE' });

@@ -1,0 +1,74 @@
+# Architecture
+
+```
+client/  React 18 + Vite + Tailwind  ──/api──▶  server/  Express + Mongoose  ──▶  MongoDB
+                                                   │
+                                                   ├─ domain events (services/events.js)
+                                                   │     └─ automation engine (automation/engine.js)
+                                                   │            └─ queues Message / Activity docs
+                                                   └─ worker (automation/worker.js, every AUTOMATION_TICK_MS)
+                                                          └─ integrations/index.js ─▶ adapters (email, WhatsApp, SMS, LinkedIn, Facebook…)
+```
+
+## Data model
+
+| Collection | What it holds | Notes |
+|---|---|---|
+| `users` | Logins, role, manager, targets | `manager` drives BDM team visibility |
+| `leads` | Raw enquiries | `consent.email/whatsapp` gates automated messages; `convert` creates account + contact + deal |
+| `accounts` | Companies / campuses / utilities | `sites[]` holds connected load, contract demand, meters, DTs, DG sets |
+| `contacts` | People at accounts | `decisionRole` (economic buyer, technical buyer, champion…) |
+| `products` | Devices, cloud plans, services | `billingCycle` one_time / monthly / quarterly / yearly |
+| `deals` | Opportunities | Line items → `oneTimeValue`, `mrr`, `firstYearValue`; stage history |
+| `subscriptions` | Recurring revenue after a win | Auto-created from recurring line items when a deal is won; renewal reminders |
+| `activities` | Calls, visits, demos, tasks, notes | Linked to lead / account / contact / deal |
+| `campaigns` | Marketing campaigns | Audience filter over leads; launch queues messages or publishes a post |
+| `automations` | Trigger → steps sequences | Steps: send message (channel, delay) or create task |
+| `messages` | Every outbound / inbound message | `status` queued → sending → sent / failed / skipped / cancelled |
+
+## Access control
+
+`server/src/config/roles.js` is the single source of truth:
+
+* **permissions**: per role, per resource, which actions (`read`, `create`, `update`, `delete`, `convert`, `export`, `manage`).
+* **scope**: `all` (director, admin, marketing, customer success), `team` (BDM: own + direct reports), `own` (sales).
+
+`authorize(resource, action)` guards each route, and `scopeFilter(user)` is merged into every query on owned records,
+so a sales executive cannot read or edit someone else's lead even by guessing its id. Sales users cannot re-assign owners.
+The client reads the same matrix from `/api/meta` to hide menus and buttons; the server is what enforces it.
+
+## Automations
+
+1. A route emits a domain event (`lead.created`, `lead.status_changed`, `deal.stage_changed`, `deal.won`, `deal.lost`,
+   `subscription.renewal_due`).
+2. `automation/engine.js` finds active automations for that event whose `conditions` match the record
+   (simple equality, e.g. `{ source: 'website' }`).
+3. Each step becomes a `Message` (with `scheduledAt = now + delay`) or an owner `Activity`.
+   The recipient comes from the lead, or the deal's contact, or the account's first contact. If there is no address or
+   no consent for that channel, the message is stored as `skipped` with the reason.
+4. `automation/worker.js` claims due messages atomically and hands them to the channel adapter.
+5. An inbound reply hitting `/api/integrations/webhooks/:channel` cancels that person's pending messages from
+   automations with `stopOnReply`.
+
+The in-process event bus is fine for a single API instance. To scale out, replace `services/events.js` with a queue
+(BullMQ on Redis, SQS…) and run the worker as its own process; the worker is already safe to run concurrently.
+
+## Adding an integration
+
+1. Create `server/src/integrations/adapters/<name>.js` extending `ChannelAdapter` (`isConfigured`, `requiredEnv`,
+   `send` and/or `publish`).
+2. Register it in `server/src/integrations/index.js` (one adapter per channel; registering another for the same channel
+   swaps provider, e.g. WhatsApp via Gupshup / Interakt / Twilio instead of Meta Cloud API).
+3. Add its env vars to `.env.example`. The Integrations page lists it automatically.
+
+Until credentials are present every adapter runs in **simulated** mode: messages are marked sent with `simulated: true`,
+so the whole flow can be demoed safely.
+
+## Ideas for next iterations
+
+* Quotation PDF from a deal's line items (with GST), and e-signature.
+* WhatsApp template messages (needed outside the 24-hour window) and delivery/read receipts via webhook.
+* Website form → `POST /api/leads` with an API key, and LinkedIn Lead Gen Forms / Meta lead ads sync.
+* Device install base per site, linked to the Harmonica cloud so customer health uses live telemetry.
+* Lead scoring from engagement (opens, replies, site load), and forecasting by close month.
+* Audit log of record changes; soft delete.

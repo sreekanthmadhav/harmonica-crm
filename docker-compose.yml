@@ -1,0 +1,35 @@
+# One command to run the whole CRM:  docker compose up --build
+# Then open http://localhost:5000 and sign in with a demo login (see README).
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGO_URI: mongodb://mongo:27017/harmonica_crm
+      PORT: 5000
+      CLIENT_ORIGIN: http://localhost:5000
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-secret-in-env}
+      SEED_ON_START: ${SEED_ON_START:-true}
+    ports:
+      - "5000:5000"
+
+volumes:
+  mongo-data:

@@ -1,0 +1,18 @@
+{
+  "name": "harmonica-crm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harmonica Energy CRM: leads, accounts, IoT deal pipeline, subscriptions and automated follow-ups (MERN).",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c red,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "seed": "npm run seed -w server",
+    "build": "npm run build -w client",
+    "start": "npm start -w server",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": { "node": ">=20" }
+}
