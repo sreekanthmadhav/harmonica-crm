@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus, Pencil, Globe, ArrowUp, ArrowDown, Trash2, Package, Users2, KanbanSquare } from 'lucide-react';
+import { Plus, Pencil, Globe, ArrowUp, ArrowDown, Trash2, Package, Users2, KanbanSquare, BookOpen } from 'lucide-react';
+import CompanyProfile from '../components/CompanyProfile.jsx';
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -83,6 +84,7 @@ export default function Companies() {
   const { reload: reloadSwitcher, setCurrent } = useCompany();
   const { data, loading, reload } = useFetch('/companies', { includeInactive: true });
   const [editing, setEditing] = useState(null);
+  const [profile, setProfile] = useState(null);
   if (loading && !data) return <PageLoader />;
   const saved = () => { reload(); reloadSwitcher(); };
   return (
@@ -115,7 +117,11 @@ export default function Companies() {
                 </div>
               </div>
               {c.useCases?.length > 0 && <div className="flex flex-wrap gap-1 mt-3">{c.useCases.slice(0, 8).map((u) => <Badge key={u}>{u}</Badge>)}</div>}
-              <div className="flex gap-2 mt-5">
+              {c.profile?.personas?.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1">{c.profile.personas.map((x) => <span key={x.key} className="text-[11.5px] rounded-full border border-neutral-200 px-2 py-0.5 text-neutral-600">{x.name}</span>)}</div>
+              )}
+              <div className="flex flex-wrap gap-2 mt-5">
+                <button className="btn-primary btn-sm" onClick={() => setProfile(c)}><BookOpen size={13} /> Business profile</button>
                 <button className="btn-outline btn-sm" onClick={() => { setCurrent(c._id); window.location.assign('/products'); }}><Package size={13} /> Products & services</button>
                 <button className="btn-outline btn-sm" onClick={() => { setCurrent(c._id); window.location.assign('/deals'); }}><KanbanSquare size={13} /> Pipeline</button>
                 <button className="btn-outline btn-sm" onClick={() => { setCurrent(c._id); window.location.assign('/leads'); }}><Users2 size={13} /> Leads</button>
@@ -124,6 +130,7 @@ export default function Companies() {
           </div>
         ))}
       </div>
+      {profile && <CompanyProfile company={profile} onClose={() => setProfile(null)} />}
       {editing && <Editor value={editing} onClose={() => setEditing(null)} onSaved={saved} />}
     </div>
   );

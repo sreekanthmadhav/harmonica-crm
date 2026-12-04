@@ -7,7 +7,8 @@ import { notFound } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
 import { resolveCompanyForCreate } from '../middleware/company.js';
 
-const PROTECTED = ['_id', 'id', 'createdBy', 'createdAt', 'updatedAt', '__v'];
+// relationship / returningCustomer / matchedAccount are worked out by services/care.js.
+const PROTECTED = ['_id', 'id', 'createdBy', 'createdAt', 'updatedAt', '__v', 'relationship', 'returningCustomer', 'matchedAccount'];
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

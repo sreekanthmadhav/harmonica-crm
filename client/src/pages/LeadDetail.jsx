@@ -6,6 +6,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
+import { ReturningBadge } from '../components/Care.jsx';
 import { Avatar, Badge, InfoRow, Modal, PageHeader, PageLoader, Section, StatusBadge, Empty } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { leadFields } from '../lib/schemas.js';
@@ -72,6 +73,16 @@ export default function LeadDetail() {
             <button key={s} onClick={() => setStatus(s)} className={`flex-1 min-w-[100px] h-9 rounded-lg text-[13px] font-medium transition ${lead.status === s ? 'bg-ink text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}>{titleCase(s)}</button>
           ))}
         </div>
+      )}
+      {lead.returningCustomer && (
+        <div className="card p-4 mb-4 flex flex-wrap items-center gap-3 !bg-amber-50 !border-amber-300 text-amber-900 text-sm">
+          <ReturningBadge />
+          <span>This person's organisation has bought from the group before. Call within 2 hours and read their history first.</span>
+          {lead.matchedAccount && <Link className="underline font-medium" to={`/accounts/${lead.matchedAccount._id || lead.matchedAccount}`}>Open their account</Link>}
+        </div>
+      )}
+      {!lead.returningCustomer && lead.matchedAccount && (
+        <div className="card p-3 mb-4 text-sm text-neutral-600">Matches an existing account. <Link className="underline" to={`/accounts/${lead.matchedAccount._id || lead.matchedAccount}`}>Open it</Link> before creating a new one.</div>
       )}
       {converted && (
         <div className="card p-4 mb-4 flex items-center gap-3 !bg-emerald-50 !border-emerald-200 text-emerald-900 text-sm">

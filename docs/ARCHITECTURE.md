@@ -24,6 +24,16 @@ client/  React 18 + Vite + Tailwind  ──/api──▶  server/  Express + Mon
   the list view and dashboard work across companies.
 * Automations only fire for records of their own company.
 
+## Customer care and profiles
+
+* `Company.profile` holds the business profile (segments, personas, journey, plans) from `seed/profiles.js`.
+  `syncCompanies()` adds missing group companies and empty profiles at start-up without deleting anything.
+* `Lead.persona` / `Deal.persona` store a persona `key` from the company's profile.
+* `services/care.js` keeps `Account.relationship` (tier, won deals, lifetime value, companies bought from, last
+  contact, dormant) up to date on deal won/lost and every 6 hours, and recognises returning customers on
+  `lead.created` (flag, score, 2-hour call task, FYI to the account owner).
+* `GET /api/care` returns the work queues and tier counts for the selected company or the whole group.
+
 ## Data model
 
 | Collection | What it holds | Notes |

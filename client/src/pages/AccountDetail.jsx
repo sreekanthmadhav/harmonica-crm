@@ -8,6 +8,8 @@ import { useToast } from '../components/Toast.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
 import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, StatusBadge, Tabs, Empty, Modal, Field } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
+import { TierBadge } from '../components/Care.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { accountFields, contactFields, dealFields, subscriptionFields } from '../lib/schemas.js';
 import { ACCOUNT_TYPE_STYLE, STAGE_COLOR, SUB_STATUS_STYLE } from '../lib/constants.js';
 import { inr, date, titleCase, num, personName } from '../lib/format.js';
@@ -19,6 +21,7 @@ export default function AccountDetail() {
   const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
+  const { byId } = useCompany();
   const { data: a, loading, reload } = useFetch(`/accounts/${id}`);
   const contacts = useFetch('/contacts', { account: id, limit: 100 });
   const deals = useFetch('/deals', { account: id, limit: 100 });
@@ -55,7 +58,7 @@ export default function AccountDetail() {
   return (
     <div>
       <PageHeader back={{ to: '/accounts', label: 'Accounts' }} title={a.name}
-        subtitle={<span className="inline-flex items-center gap-2"><StatusBadge value={a.type} styles={ACCOUNT_TYPE_STYLE} />{a.industry}{a.address?.city && ` · ${a.address.city}`}</span>}
+        subtitle={<span className="inline-flex items-center gap-2 flex-wrap"><StatusBadge value={a.type} styles={ACCOUNT_TYPE_STYLE} /><TierBadge relationship={a.relationship} />{a.industry}{a.address?.city && ` · ${a.address.city}`}</span>}
         actions={<>
           {can('deals', 'create') && <button className="btn-outline" onClick={() => setDrawer('deal')}><Plus size={15} /> Deal</button>}
           {can('accounts', 'update') && <button className="btn-outline" onClick={() => setDrawer('account')}><Pencil size={15} /> Edit</button>}
@@ -70,6 +73,14 @@ export default function AccountDetail() {
 
       <div className="grid lg:grid-cols-[340px_1fr] gap-4 items-start">
         <div className="space-y-4">
+          <Section title="Relationship with the group">
+            <InfoRow label="Tier"><TierBadge relationship={a.relationship} showProspect /></InfoRow>
+            <InfoRow label="Won deals">{num(a.relationship?.wonDeals || 0)}</InfoRow>
+            <InfoRow label="Lifetime value">{a.relationship?.lifetimeValue ? inr(a.relationship.lifetimeValue) : '—'}</InfoRow>
+            <InfoRow label="Buys from">{(a.relationship?.firms || []).map((f) => byId(f)?.shortName || byId(f)?.name).filter(Boolean).join(', ') || '—'}</InfoRow>
+            <InfoRow label="Customer since">{a.relationship?.firstWonAt && date(a.relationship.firstWonAt)}</InfoRow>
+            <InfoRow label="Last contact">{a.relationship?.lastTouchAt && date(a.relationship.lastTouchAt)}</InfoRow>
+          </Section>
           <Section title="Company">
             <InfoRow label="Website">{a.website && <a className="text-brand-700 hover:underline" href={a.website.startsWith('http') ? a.website : `https://${a.website}`} target="_blank" rel="noreferrer">{a.website}</a>}</InfoRow>
             <InfoRow label="Phone">{a.phone}</InfoRow>

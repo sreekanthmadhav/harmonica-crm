@@ -5,6 +5,7 @@ import { OwnerCell, StatusBadge, Badge } from '../components/ui.jsx';
 import { LEAD_STATUS_STYLE } from '../lib/constants.js';
 import { inr, titleCase, relative } from '../lib/format.js';
 import { useFetch } from '../api/hooks.js';
+import { ReturningBadge } from '../components/Care.jsx';
 
 export function ScoreBar({ score = 0 }) {
   const color = score >= 70 ? '#16a34a' : score >= 40 ? '#f9a825' : '#a3a3a3';
@@ -37,13 +38,14 @@ export default function Leads() {
         ...(users?.data ? [{ key: 'owner', label: 'Owner', options: [{ value: 'me', label: 'Me' }, ...users.data.map((u) => ({ value: u._id, label: u.name }))] }] : []),
       ]}
       columns={[
-        { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium">{r.name}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
+        { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium flex items-center gap-1.5 flex-wrap">{r.name}{r.returningCustomer && <ReturningBadge />}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
         { key: 'company', label: 'Company', render: (r) => <div><div>{r.company}</div><div className="text-[12px] text-neutral-500">{[r.industry, r.city].filter(Boolean).join(' · ')}</div></div>, csv: (r) => r.company },
         { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} styles={LEAD_STATUS_STYLE} />, csv: (r) => r.status },
         { key: 'source', label: 'Source', render: (r) => <Badge>{titleCase(r.source)}</Badge>, csv: (r) => r.source },
         { key: 'score', label: 'Score', render: (r) => <ScoreBar score={r.score} />, csv: (r) => r.score },
         { key: 'estimatedValue', label: 'Est. value', className: 'text-right', render: (r) => <span className="tabular-nums">{inr(r.estimatedValue, { compact: true })}</span>, csv: (r) => r.estimatedValue },
         { key: 'nextFollowUpAt', label: 'Follow-up', render: (r) => (r.nextFollowUpAt ? <span className={new Date(r.nextFollowUpAt) < new Date() && r.status !== 'converted' ? 'text-brand-600 font-medium' : 'text-neutral-600'}>{relative(r.nextFollowUpAt)}</span> : <span className="text-neutral-300">—</span>), csv: (r) => r.nextFollowUpAt },
+        { key: 'returningCustomer', label: 'Returning', className: 'hidden', csv: (r) => (r.returningCustomer ? 'yes' : ''), render: () => null },
         { key: 'owner', label: 'Owner', render: (r) => <OwnerCell user={r.owner} />, csv: (r) => r.owner?.name },
         { key: 'email', label: 'Email', className: 'hidden', csv: (r) => r.email, render: () => null },
         { key: 'phone', label: 'Phone', className: 'hidden', csv: (r) => r.phone, render: () => null },

@@ -22,6 +22,9 @@ Built on the **MERN** stack: MongoDB, Express, React (Vite + Tailwind) and Node.
 | Area | Highlights |
 |---|---|
 | **Multiple companies** | Switcher in the top bar, per-company products/services, pipeline stages, use cases, campaigns and automations; group dashboard across companies; per-user company access. |
+| **Customer care** | One page of work queues so no customer is missed: returning customers waiting, leads without owner or next step, not contacted in 24 h, untouched for 14 days, customers quiet for 60 days, renewals, cross-sell. |
+| **Returning customers** | Enquiries from earlier customers are recognised (email, phone, company), scored up and booked for a call within 2 hours. Accounts get a tier: new, repeat, group customer, key account, dormant. |
+| **Business profiles** | Each company's segments, customer personas, journey and marketing/sales/product to-dos, in the app (Companies → Business profile) and in [docs/business-profiles](docs/business-profiles/README.md). Leads and deals carry a persona. |
 | **Role-based logins** | Director, Admin, BDM, Sales, Marketing, Customer Success. Sales see only their own records, BDMs see their team's, leadership sees everything. Permission matrix in one file. |
 | **Leads** | Sources (website, WhatsApp, LinkedIn, expo, energy auditor, referral…), score, connected load, use cases, opt-in consent, one-click convert to account + contact + deal. |
 | **Pipeline** | Drag-and-drop board: Discovery → Site survey → Pilot/PoC → Proposal → Negotiation → Won/Lost. Lost needs a reason. |
@@ -33,6 +36,8 @@ Built on the **MERN** stack: MongoDB, Express, React (Vite + Tailwind) and Node.
 | **Automations** | Trigger → wait → email / WhatsApp / task sequences (new website lead, qualified lead, proposal nudge, won onboarding, renewal reminder). Respect opt-in, stop on reply. |
 | **Integrations** | Pluggable adapters: SMTP email, WhatsApp Business Cloud API, LinkedIn page, Facebook page, SMS stub, inbound webhook. Simulated until credentials are added. |
 | **Dashboard** | Pipeline by stage, won this month, MRR/ARR, win rate, lead sources, industry mix, renewals, leaderboard, campaign ROI. |
+
+Developers: start with [docs/DEVELOPER_HANDOVER.md](docs/DEVELOPER_HANDOVER.md).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model, access control, automation engine and how to add
 a new integration.

@@ -34,6 +34,8 @@ const companySchema = new mongoose.Schema(
     // Open stages in order; 'won' and 'lost' are always added at the end.
     pipeline: { type: [stageSchema], default: () => DEAL_STAGES.filter((s) => !['won', 'lost'].includes(s.key)) },
     useCases: { type: [String], default: () => [...USE_CASES] },
+    // Business and customer profile: segments, personas, journey, plans (see seed/profiles.js and docs/business-profiles).
+    profile: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     sortOrder: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
   },

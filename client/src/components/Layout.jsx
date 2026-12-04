@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, Users2, Building2, Contact2, KanbanSquare, CheckSquare, Repeat, Package, Megaphone,
-  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase,
+  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, HeartHandshake,
 } from 'lucide-react';
 import CompanySwitcher from './CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
@@ -17,6 +17,7 @@ import { ROLE_STYLE } from '../lib/constants.js';
 const NAV = [
   { group: 'Sell', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, res: 'dashboard', end: true },
+    { to: '/care', label: 'Customer care', icon: HeartHandshake, res: 'leads' },
     { to: '/leads', label: 'Leads', icon: Users2, res: 'leads' },
     { to: '/deals', label: 'Pipeline', icon: KanbanSquare, res: 'deals' },
     { to: '/accounts', label: 'Accounts', icon: Building2, res: 'accounts' },

@@ -1,0 +1,134 @@
+/**
+ * Writes docs/business-profiles/*.md from seed/profiles.js and seed/companies.js,
+ * so the documents and the CRM always say the same thing.
+ *
+ *   node server/src/seed/profilesToMarkdown.js
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PROFILES, CARE_RULES, TIERS, DORMANT_RULE } from './profiles.js';
+import { COMPANIES } from './companies.js';
+
+const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../docs/business-profiles');
+fs.mkdirSync(outDir, { recursive: true });
+
+const list = (items = []) => items.map((x) => `- ${x}`).join('\n');
+const rupees = (n) => (n ? `₹${n.toLocaleString('en-IN')}` : 'not set yet');
+
+const files = [];
+for (const c of COMPANIES) {
+  const p = PROFILES[c.key];
+  if (!p) continue;
+  const md = [
+    `# ${c.name}: business and customer profile`,
+    '',
+    `Website: ${c.website} · Tagline: "${c.tagline}"`,
+    '',
+    '> Facts come from the company website (read 4 Dec 2026). The marketing, sales and product lists are recommendations. Generated from `server/src/seed/profiles.js`; edit that file and re-run `node server/src/seed/profilesToMarkdown.js`.',
+    '',
+    '## Summary',
+    '',
+    p.summary,
+    '',
+    `**How it makes money.** ${p.businessModel}`,
+    '',
+    `**How customers buy.** ${p.howTheyBuy}`,
+    ...(p.twoSided ? ['', `**Two-sided business.** ${p.twoSided}`] : []),
+    ...(p.openDecision ? ['', `**Decision needed.** ${p.openDecision}`] : []),
+    '',
+    '## Products and services in the CRM',
+    '',
+    '| Code | Name | Type | Price |',
+    '|---|---|---|---|',
+    ...c.products.map((x) => `| ${x.sku} | ${x.name} | ${x.type} | ${rupees(x.price)}${x.billingCycle && x.billingCycle !== 'one_time' ? ` / ${x.billingCycle}` : ''} |`),
+    '',
+    '## Sales pipeline stages',
+    '',
+    `${c.pipeline.map((s) => `${s.label} (${s.probability}%)`).join(' → ')} → Won / Lost`,
+    '',
+    '## Customer segments',
+    '',
+    ...p.segments.map((s) => `- **${s.name}.** ${s.description}`),
+    '',
+    '## Customer personas',
+    '',
+    'The key in brackets is what the CRM stores on leads and deals (`persona`).',
+    '',
+    ...p.personas.flatMap((x) => [
+      `### ${x.name} (\`${x.key}\`)`,
+      '',
+      `Segment: ${x.segment}. Role: ${x.role}.`,
+      '',
+      `- **Goals:** ${x.goals.join('; ')}`,
+      `- **Pains:** ${x.pains.join('; ')}`,
+      `- **Buying triggers:** ${x.triggers.join('; ')}`,
+      `- **Where to reach them:** ${x.channels.join('; ')}`,
+      `- **Objections:** ${x.objections.join('; ')}`,
+      `- **Offer:** ${x.offer}`,
+      `- **First step:** ${x.firstStep}`,
+      '',
+    ]),
+    '## Customer journey',
+    '',
+    p.journey.join(' → '),
+    '',
+    '## Returning customers',
+    '',
+    p.returningCustomers.definition,
+    '',
+    list(p.returningCustomers.treatment),
+    '',
+    '## Cross-sell inside the group',
+    '',
+    list(p.crossSell),
+    '',
+    '## Marketing: to do',
+    '',
+    list(p.marketing),
+    '',
+    '## Sales: to do',
+    '',
+    list(p.sales),
+    '',
+    '## Product: to do',
+    '',
+    list(p.product),
+    '',
+    '## Numbers to track',
+    '',
+    list(p.kpis),
+    '',
+    '## Website fixes noticed',
+    '',
+    list(p.websiteFixes),
+    '',
+  ].join('\n');
+  const file = `${c.key}.md`;
+  fs.writeFileSync(path.join(outDir, file), md);
+  files.push([c, file]);
+}
+
+const index = [
+  '# Group business profiles',
+  '',
+  'One CRM for the companies of Kabani Tech Pvt Ltd. Each profile covers the customers, personas, journey, and the to-do list for marketing, sales and product. The same content is shown in the CRM under **Companies → Business profile**.',
+  '',
+  '| Company | What it sells | Profile |',
+  '|---|---|---|',
+  ...files.map(([c, f]) => `| ${c.name} | ${c.description} | [${f}](${f}) |`),
+  '',
+  '## Customer care rules (all companies)',
+  '',
+  ...CARE_RULES.map((r, i) => `${i + 1}. ${r.rule}`),
+  '',
+  '## Customer tiers',
+  '',
+  'Worked out automatically from won deals across every company (`server/src/services/care.js`).',
+  '',
+  ...TIERS.map((t) => `- **${t.label}:** ${t.rule}`),
+  `- ${DORMANT_RULE}`,
+  '',
+].join('\n');
+fs.writeFileSync(path.join(outDir, 'README.md'), index);
+console.log(`Wrote ${files.length + 1} files to ${outDir}`);

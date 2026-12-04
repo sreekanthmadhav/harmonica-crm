@@ -9,6 +9,7 @@ import env from './config/env.js';
 import { authenticate } from './middleware/auth.js';
 import { companyContext } from './middleware/company.js';
 import companyRoutes from './routes/companies.js';
+import careRoutes from './routes/care.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
@@ -39,6 +40,7 @@ export function createApp() {
   api.use(authenticate);
   api.use(companyContext);
   api.use('/companies', companyRoutes);
+  api.use('/care', careRoutes);
   api.use('/users', userRoutes);
   api.use('/leads', leadRoutes);
   api.use('/accounts', accounts);

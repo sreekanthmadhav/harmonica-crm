@@ -7,7 +7,7 @@ import { notFound } from '../utils/httpError.js';
 
 const router = Router();
 
-const FIELDS = ['name', 'shortName', 'domain', 'website', 'tagline', 'description', 'brandColor', 'logoUrl', 'email', 'phone', 'gstin', 'currency', 'pipeline', 'useCases', 'sortOrder', 'active'];
+const FIELDS = ['name', 'shortName', 'domain', 'website', 'tagline', 'description', 'brandColor', 'logoUrl', 'email', 'phone', 'gstin', 'currency', 'pipeline', 'useCases', 'profile', 'sortOrder', 'active'];
 const pick = (body) => {
   const out = Object.fromEntries(FIELDS.filter((k) => k in body).map((k) => [k, body[k]]));
   if (out.pipeline) out.pipeline = out.pipeline.filter((s) => s.label).map((s) => ({ ...s, key: s.key || slugKey(s.label) }));

@@ -5,6 +5,8 @@ import { stagesFor } from '../context/CompanyContext.jsx';
 const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', required: true, placeholder: 'Pick a company…', hidden: (v, { company }) => !company.isAll || Boolean(v._id) };
 const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
 const useCaseOptions = (m, c, v) => companyOf(c, v)?.useCases?.length ? companyOf(c, v).useCases : m?.useCases;
+const personaOptions = (m, c, v) => (companyOf(c, v)?.profile?.personas || []).map((p) => ({ value: p.key, label: `${p.name} (${p.segment})` }));
+const persona = { name: 'persona', label: 'Customer persona', type: 'select', options: personaOptions, hint: 'Who this buyer is. Personas come from the company profile (Companies page).', hidden: (v, { company }) => !(companyOf(company, v)?.profile?.personas?.length) };
 const owner = { name: 'owner', label: 'Owner', type: 'ref', source: 'user', half: true, placeholder: 'Me', hidden: (_v, { can }) => !can('users', 'read') };
 
 export const leadFields = [
@@ -23,6 +25,7 @@ export const leadFields = [
   { name: 'state', label: 'State', half: true },
   { name: 'connectedLoadKw', label: 'Connected load (kW)', type: 'number', half: true },
   { name: 'estimatedDevices', label: 'Est. devices / points', type: 'number', half: true },
+  persona,
   { name: 'useCases', label: 'Interested in', type: 'multi', options: useCaseOptions },
   { section: 'Qualification' },
   { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true, required: true },
@@ -91,6 +94,7 @@ export const dealFields = [
   { name: 'devices', label: 'Devices / points', type: 'number', half: true },
   { name: 'amountOverride', label: 'Value override (₹)', type: 'number', half: true, hint: 'Leave empty to use line items' },
   { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true },
+  persona,
   { name: 'useCases', label: 'Use cases', type: 'multi', options: useCaseOptions },
   { name: 'nextStep', label: 'Next step' },
   { name: 'competitorNotes', label: 'Competition notes (internal)', type: 'textarea', rows: 2 },

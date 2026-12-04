@@ -34,6 +34,11 @@ const leadSchema = new mongoose.Schema(
     convertedAccount: { type: ObjectId, ref: 'Account' },
     convertedContact: { type: ObjectId, ref: 'Contact' },
     convertedDeal: { type: ObjectId, ref: 'Deal' },
+    // Customer persona key from the company's profile (e.g. 'plant_head').
+    persona: { type: String, index: true },
+    // Set when the enquiry comes from someone who has bought from the group before (services/care.js).
+    returningCustomer: { type: Boolean, default: false, index: true },
+    matchedAccount: { type: ObjectId, ref: 'Account' },
   },
   baseOptions,
 );

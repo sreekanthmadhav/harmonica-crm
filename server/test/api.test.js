@@ -14,6 +14,9 @@ const { registerAutomationListeners } = await import('../src/automation/engine.j
 const { processDueMessages } = await import('../src/automation/worker.js');
 const { Message, Subscription } = await import('../src/models/index.js');
 
+const { registerCareListeners } = await import('../src/services/care.js');
+const { syncCompanies } = await import('../src/seed/companies.js');
+const { Company, Product, Activity } = await import('../src/models/index.js');
 let server;
 let base;
 const tokens = {};
@@ -34,6 +37,7 @@ before(async () => {
   await mongoose.connection.dropDatabase();
   await seedDatabase({ force: true });
   registerAutomationListeners();
+  registerCareListeners();
   server = createApp().listen(0);
   base = `http://localhost:${server.address().port}/api`;
   for (const [role, email] of [['director', 'director@harmonica.local'], ['bdm', 'bdm@harmonica.local'], ['sales', 'sales@harmonica.local'], ['sales3', 'sales3@harmonica.local'], ['marketing', 'marketing@harmonica.local']]) {
@@ -181,4 +185,61 @@ test('companies: switcher scopes records, and access is limited per user', async
   const all = (await call('director', 'GET', '/products?limit=500')).body;
   assert.ok(all.total > products.length);
   harmonicaId = prev;
+});
+
+test('returning customer is recognised, scored up and called within 2 hours', async () => {
+  const acc = (await call('sales', 'POST', '/accounts', { name: 'Loyal Mills' })).body;
+  const deal = (await call('sales', 'POST', '/deals', { name: 'First order', account: acc._id, items: [{ name: 'Kit', type: 'device', quantity: 1, unitPrice: 50000 }] })).body;
+  await call('sales', 'PATCH', `/deals/${deal._id}/stage`, { stage: 'won' });
+  await call('sales', 'POST', '/contacts', { firstName: 'Lata', account: acc._id, email: 'lata@loyalmills.example' });
+  await wait(300);
+  const account = (await call('sales', 'GET', `/accounts/${acc._id}`)).body;
+  assert.equal(account.relationship.tier, 'new_customer');
+  assert.equal(account.relationship.wonDeals, 1);
+
+  const lead = (await call('sales', 'POST', '/leads', { firstName: 'Lata', email: 'LATA@loyalmills.example', score: 20 })).body;
+  await wait(300);
+  const fresh = (await call('sales', 'GET', `/leads/${lead._id}`)).body;
+  assert.equal(fresh.returningCustomer, true);
+  assert.ok(fresh.score >= 75);
+  assert.equal(String(fresh.matchedAccount?._id || fresh.matchedAccount), acc._id);
+  const call2h = await Activity.findOne({ lead: lead._id, subject: /^Returning customer/ });
+  assert.ok(call2h && call2h.priority === 'high');
+  assert.ok(call2h.dueAt - Date.now() <= 2 * 3600_000 + 5000);
+
+  // The flag cannot be set or cleared from a request body.
+  const edited = (await call('sales', 'PATCH', `/leads/${lead._id}`, { returningCustomer: false, notes: 'x' })).body;
+  assert.equal(edited.returningCustomer, true);
+
+  const care = (await call('sales', 'GET', '/care')).body;
+  const returning = care.queues.find((q) => q.key === 'returning');
+  assert.ok(returning.count >= 1 && returning.items.some((i) => String(i.id) === lead._id));
+  assert.ok(care.tiers.find((t) => t.key === 'new_customer').count >= 1);
+  assert.ok(care.rules.length >= 5);
+});
+
+test('a second won deal makes a repeat customer', async () => {
+  const acc = (await call('director', 'POST', '/accounts', { name: 'Twice Ltd' })).body;
+  for (const name of ['One', 'Two']) {
+    const d = (await call('director', 'POST', '/deals', { name, account: acc._id })).body;
+    await call('director', 'PATCH', `/deals/${d._id}/stage`, { stage: 'won' });
+  }
+  await wait(300);
+  assert.equal((await call('director', 'GET', `/accounts/${acc._id}`)).body.relationship.tier, 'repeat');
+});
+
+test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
+  const before = await Company.countDocuments();
+  const leadCount = await mongoose.connection.db.collection('leads').countDocuments();
+  assert.deepEqual((await syncCompanies({ Company, Product })).created, []);
+  const ev = await Company.findOne({ name: 'Eventribe' });
+  await Product.deleteMany({ firm: ev._id });
+  await Company.deleteOne({ _id: ev._id });
+  const res = await syncCompanies({ Company, Product });
+  assert.deepEqual(res.created, ['Eventribe']);
+  assert.equal(await Company.countDocuments(), before);
+  assert.equal(await mongoose.connection.db.collection('leads').countDocuments(), leadCount);
+  const again = await Company.findOne({ name: 'Eventribe' });
+  assert.ok(await Product.countDocuments({ firm: again._id }) > 0);
+  for (const c of await Company.find()) assert.ok(c.profile?.personas?.length >= 3, `${c.name} has personas`);
 });

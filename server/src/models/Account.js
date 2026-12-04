@@ -30,6 +30,19 @@ const accountSchema = new mongoose.Schema(
     owner: ownerField,
     createdBy: { type: ObjectId, ref: 'User' },
     health: { type: String, enum: ['good', 'watch', 'at_risk'], default: 'good' },
+    // Worked out from won deals across every company in the group (services/care.js). Do not edit by hand.
+    relationship: {
+      tier: { type: String, enum: ['prospect', 'new_customer', 'repeat', 'group', 'key_account'], default: 'prospect', index: true },
+      // A customer with no recorded contact for 90 days.
+      dormant: { type: Boolean, default: false, index: true },
+      wonDeals: { type: Number, default: 0 },
+      lifetimeValue: { type: Number, default: 0 },
+      firms: [{ type: ObjectId, ref: 'Company' }],
+      firstWonAt: Date,
+      lastWonAt: Date,
+      lastTouchAt: Date,
+      refreshedAt: Date,
+    },
   },
   baseOptions,
 );

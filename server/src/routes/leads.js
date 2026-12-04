@@ -60,6 +60,7 @@ router.post(
         lead: lead._id,
         source: lead.source,
         useCases: lead.useCases,
+        persona: lead.persona,
         devices: lead.estimatedDevices,
         amountOverride: lead.estimatedValue || undefined,
         owner,

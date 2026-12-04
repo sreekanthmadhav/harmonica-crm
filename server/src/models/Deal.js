@@ -32,6 +32,7 @@ const dealSchema = new mongoose.Schema(
     amountOverride: Number,
     currency: { type: String, default: 'INR' },
     useCases: [String],
+    persona: String,
     sites: Number,
     devices: Number,
     source: String,

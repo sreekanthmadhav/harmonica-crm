@@ -11,7 +11,7 @@ export const accounts = makeCrudRouter({
   companyScoped: false,
   populate: [ownerPop],
   searchFields: ['name', 'industry', 'address.city', 'email', 'gstin'],
-  filterFields: ['type', 'industry', 'owner', 'health', 'tags'],
+  filterFields: ['type', 'industry', 'owner', 'health', 'tags', 'relationship.tier', 'relationship.dormant'],
 });
 
 export const contacts = makeCrudRouter({

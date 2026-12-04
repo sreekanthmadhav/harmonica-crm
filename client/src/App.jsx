@@ -22,6 +22,7 @@ import Team from './pages/Team.jsx';
 import Integrations from './pages/Integrations.jsx';
 import Profile from './pages/Profile.jsx';
 import Companies from './pages/Companies.jsx';
+import CustomerCare from './pages/CustomerCare.jsx';
 import { ShieldOff } from 'lucide-react';
 
 function Guard({ res, children }) {
@@ -45,6 +46,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={g('dashboard', <Dashboard />)} />
+        <Route path="care" element={g('leads', <CustomerCare />)} />
         <Route path="leads" element={g('leads', <Leads />)} />
         <Route path="leads/:id" element={g('leads', <LeadDetail />)} />
         <Route path="accounts" element={g('accounts', <Accounts />)} />
