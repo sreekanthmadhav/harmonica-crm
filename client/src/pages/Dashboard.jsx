@@ -53,6 +53,7 @@ export default function Dashboard() {
   const scope = session?.role?.scope;
   const [mine, setMine] = useState('');
   const { data, loading } = useFetch('/dashboard', { owner: mine });
+  const radar = useFetch('/attention');
   if (loading && !data) return <PageLoader />;
   if (!data) return <Empty title="Could not load the dashboard" />;
   const k = data.kpis;
@@ -66,6 +67,8 @@ export default function Dashboard() {
         subtitle={`${company ? company.name : 'All companies'} · ${scope === 'all' ? 'everyone' : scope === 'team' ? 'you and your team' : 'your pipeline'}`}
         actions={scope !== 'own' && <FilterChips value={mine} onChange={setMine} allLabel={scope === 'team' ? 'My team' : 'Everyone'} options={[{ value: 'me', label: 'Only mine' }]} />}
       />
+
+      <RadarStrip radar={radar.data} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi accent label="Open pipeline (first-year value)" value={inr(k.openPipeline, { compact: true })} sub={`${k.openDeals} open deals · weighted ${inr(k.weightedPipeline, { compact: true })}`} icon={Target} />
@@ -205,5 +208,24 @@ export default function Dashboard() {
         </Section>
       )}
     </div>
+  );
+}
+
+/** The radar's most urgent counts, with a link to the full list. */
+function RadarStrip({ radar }) {
+  if (!radar) return null;
+  const pick = ['returning', 'unassigned', 'untouched', 'no_followup', 'overdue_deals', 'renewals', 'quiet_customers'];
+  const items = radar.sections.filter((s) => pick.includes(s.key) && s.count);
+  if (!items.length) return null;
+  const returning = radar.sections.find((s) => s.key === 'returning')?.count || 0;
+  return (
+    <Link to="/radar" className="card mb-4 px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 hover:border-neutral-300">
+      <span className="font-semibold text-[14px] flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-brand-600" />Follow-up radar</span>
+      {returning > 0 && <span className="text-[13px] font-semibold text-brand-700">{returning} returning customer{returning > 1 ? 's' : ''} waiting</span>}
+      {items.filter((s) => s.key !== 'returning').map((s) => (
+        <span key={s.key} className="text-[13px] text-neutral-600"><b className="tabular-nums text-neutral-900">{s.count}</b> {s.title.toLowerCase()}</span>
+      ))}
+      <span className="ml-auto text-[13px] font-medium text-brand-700">Open radar →</span>
+    </Link>
   );
 }

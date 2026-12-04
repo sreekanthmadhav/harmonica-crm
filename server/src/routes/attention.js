@@ -1,0 +1,95 @@
+import { Router } from 'express';
+import { Lead, Deal, Account, Activity, Subscription } from '../models/index.js';
+import { scopeFilter } from '../middleware/auth.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { can, ROLES } from '../config/roles.js';
+
+/**
+ * Follow-up radar: everything that is slipping, in one place, so no customer is missed.
+ * Scoped to the selected company (or all the user's companies) and to the user's own/team records.
+ */
+const router = Router();
+
+const DAY = 86_400_000;
+const LIMIT = 50;
+const OPEN_LEAD = { $nin: ['converted', 'unqualified'] };
+const CLOSED = ['won', 'lost'];
+
+const leadOut = (l, why) => ({ kind: 'lead', id: l._id, title: `${l.firstName} ${l.lastName || ''}`.trim(), subtitle: l.company, firm: l.firm, owner: l.owner, at: l.nextFollowUpAt || l.createdAt, returning: !!l.returning, why });
+const dealOut = (d, why) => ({ kind: 'deal', id: d._id, title: d.name, subtitle: d.account?.name, firm: d.firm, owner: d.owner, at: d.expectedCloseDate || d.stageChangedAt, value: d.firstYearValue, stage: d.stage, why });
+
+const waited = (ms) => (ms < 2 * DAY ? `${Math.round(ms / 3600_000)} hours` : `${Math.round(ms / DAY)} days`);
+
+export const RULES = {
+  unassignedLeadHours: 4,
+  firstContactHours: 24,
+  staleDealDays: 21,
+  quietCustomerDays: 60,
+  renewalWindowDays: 30,
+};
+
+export async function buildRadar(req) {
+  const now = Date.now();
+  const scope = await scopeFilter(req.user);
+  const cf = req.companyFilter;
+  const role = req.user.role;
+  const pop = [{ path: 'owner', select: 'name' }, { path: 'firm', select: 'name shortName brandColor' }];
+  const sections = [];
+  const add = (key, title, hint, severity, items) => sections.push({ key, title, hint, severity, count: items.length, items: items.slice(0, LIMIT) });
+
+  if (can(role, 'leads', 'read')) {
+    const base = { ...cf, ...scope, status: OPEN_LEAD };
+    const [returning, unassigned, untouched, noFollow] = await Promise.all([
+      Lead.find({ ...base, returning: true }).populate(pop).sort('-createdAt').lean(),
+      // Unassigned leads go to managers (team or all scope), who assign them.
+      Object.keys(scope).length && ROLES[role]?.scope === 'own' ? [] : Lead.find({ ...cf, status: OPEN_LEAD, owner: null, createdAt: { $lt: new Date(now - RULES.unassignedLeadHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
+      Lead.find({ ...base, $and: [{ owner: { $ne: null } }], status: 'new', createdAt: { $lt: new Date(now - RULES.firstContactHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
+      Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
+    ]);
+    add('returning', 'Returning customers waiting', 'Existing customers who enquired again. Call within 2 hours.', 'critical', returning.map((l) => leadOut(l, l.matchReason || 'Known customer')));
+    add('unassigned', 'Leads with no owner', `Assign within ${RULES.unassignedLeadHours} hours of arrival.`, 'serious', unassigned.map((l) => leadOut(l, 'No owner')));
+    add('untouched', 'New leads not contacted', `First contact is due within ${RULES.firstContactHours} hours.`, 'serious', untouched.map((l) => ({ ...leadOut(l, `Waiting ${waited(now - new Date(l.createdAt))}`), at: l.createdAt })));
+    add('no_followup', 'Leads with no or overdue next step', 'Every active lead needs a dated next follow-up.', 'warning', noFollow.map((l) => leadOut(l, l.nextFollowUpAt ? 'Follow-up overdue' : 'No follow-up date')));
+  }
+
+  if (can(role, 'deals', 'read')) {
+    const base = { ...cf, ...scope, stage: { $nin: CLOSED } };
+    const [overdue, stale] = await Promise.all([
+      Deal.find({ ...base, expectedCloseDate: { $lt: new Date(now) } }).populate([...pop, { path: 'account', select: 'name' }]).sort('expectedCloseDate').lean(),
+      Deal.find({ ...base, $or: [{ stageChangedAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }, { stageChangedAt: null, createdAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }] }).populate([...pop, { path: 'account', select: 'name' }]).sort('stageChangedAt').lean(),
+    ]);
+    add('overdue_deals', 'Deals past their close date', 'Update the date or the stage, so the forecast stays honest.', 'serious', overdue.map((d) => dealOut(d, 'Close date passed')));
+    add('stale_deals', 'Deals stuck in one stage', `No stage change for ${RULES.staleDealDays} days.`, 'warning', stale.map((d) => dealOut(d, 'Stuck')));
+  }
+
+  if (can(role, 'subscriptions', 'read')) {
+    const subs = await Subscription.find({ ...cf, ...scope, status: { $ne: 'cancelled' }, renewalDate: { $lt: new Date(now + RULES.renewalWindowDays * DAY) } })
+      .populate([...pop, { path: 'account', select: 'name' }]).sort('renewalDate').lean();
+    add('renewals', 'Renewals due or overdue', `Renewals in the next ${RULES.renewalWindowDays} days, or already past.`, 'serious', subs.map((s) => ({
+      kind: 'subscription', id: s._id, title: s.planName, subtitle: s.account?.name, accountId: s.account?._id, firm: s.firm, owner: s.owner, at: s.renewalDate, value: s.mrr,
+      why: new Date(s.renewalDate) < now ? 'Renewal date passed' : `Renews in ${Math.ceil((new Date(s.renewalDate) - now) / DAY)} days`,
+    })));
+  }
+
+  if (can(role, 'accounts', 'read')) {
+    // Customers (anyone who has bought) with no activity logged in the window.
+    const customers = await Account.find({ ...scope, wonDeals: { $gt: 0 }, type: { $ne: 'churned' }, firmsBought: { $in: req.companyIds.map(String) } }).populate({ path: 'owner', select: 'name' }).select('name tier lifetimeValue owner lastPurchaseAt firmsBought').lean();
+    const firmIds = req.company ? [String(req.company._id)] : req.companyIds.map(String);
+    const relevant = customers.filter((a) => (a.firmsBought || []).some((f) => firmIds.includes(String(f))));
+    const since = new Date(now - RULES.quietCustomerDays * DAY);
+    const recent = new Set((await Activity.distinct('account', { account: { $in: relevant.map((a) => a._id) }, createdAt: { $gte: since } })).map(String));
+    const quiet = relevant.filter((a) => !recent.has(String(a._id)));
+    const tierRank = { key: 0, repeat: 1, customer: 2, prospect: 3 };
+    quiet.sort((a, b) => tierRank[a.tier] - tierRank[b.tier] || b.lifetimeValue - a.lifetimeValue);
+    add('quiet_customers', 'Customers gone quiet', `No call, mail or visit logged in ${RULES.quietCustomerDays} days. Key accounts first.`, 'warning', quiet.map((a) => ({
+      kind: 'account', id: a._id, title: a.name, subtitle: `${a.tier} customer`, owner: a.owner, value: a.lifetimeValue, at: a.lastPurchaseAt, tier: a.tier, why: 'No recent touch',
+    })));
+  }
+
+  const total = sections.reduce((n, s) => n + s.count, 0);
+  return { total, rules: RULES, sections };
+}
+
+router.get('/', asyncHandler(async (req, res) => res.json(await buildRadar(req))));
+
+export default router;

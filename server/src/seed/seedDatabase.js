@@ -1,5 +1,6 @@
 import { User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message, Company } from '../models/index.js';
 import { createCompanies } from './companies.js';
+import { matchExistingCustomer, refreshAccountStats } from '../services/customers.js';
 import * as D from './data.js';
 
 const day = 86_400_000;
@@ -55,7 +56,7 @@ export async function seedDatabase({ force = false } = {}) {
   for (const [i, l] of D.makeLeads().entries()) {
     const { owner, daysAgo, ...rest } = l;
     const campaign = rest.source === 'email_campaign' ? campaigns[0]._id : rest.source === 'expo' ? campaigns[1]._id : rest.source === 'linkedin' ? campaigns[2]._id : undefined;
-    const lead = await Lead.create({ ...rest, firm: H, campaign, owner: U[owner]._id, createdBy: U.marketing._id, nextFollowUpAt: ['new', 'contacted', 'qualified'].includes(rest.status) ? new Date(Date.now() + ((i % 5) - 1) * day) : undefined });
+    const lead = await Lead.create({ ...rest, firm: H, campaign, persona: harmonicaPersona(rest.industry), owner: U[owner]._id, createdBy: U.marketing._id, nextFollowUpAt: ['new', 'contacted', 'qualified'].includes(rest.status) ? new Date(Date.now() + ((i % 5) - 1) * day) : undefined });
     await Lead.collection.updateOne({ _id: lead._id }, { $set: { createdAt: ago(daysAgo) } });
     leads.push(lead);
   }
@@ -131,7 +132,8 @@ export async function seedDatabase({ force = false } = {}) {
   msgs.push({ firm: H, channel: 'email', to: leads[3].email, subject: 'A 30-day Harmonica pilot', body: 'Following up on the pilot…', status: 'queued', scheduledAt: new Date(Date.now() + 2 * day), automation: autos[1]._id, lead: leads[3]._id });
   await Message.insertMany(msgs);
 
-  await seedOtherCompanies({ CO, U, A });
+  await seedOtherCompanies({ CO, U, A, C });
+  for (const a of Object.values(A)) await refreshAccountStats(a._id);
 
   const counts = {
     companies: Object.keys(CO).length,
@@ -142,8 +144,16 @@ export async function seedDatabase({ force = false } = {}) {
   return { counts, logins: D.users.map((u) => `  ${u.role.padEnd(10)} ${u.email}`) };
 }
 
+/** Harmonica persona from the lead's industry (demo only). */
+function harmonicaPersona(industry) {
+  return {
+    Manufacturing: 'plant_head', 'Cold storage': 'cold_chain_owner', 'Utilities & transformers': 'utility_engineer', 'Water & pumping': 'utility_engineer',
+    'Energy auditors & ESCOs': 'energy_auditor',
+  }[industry] || 'facility_manager';
+}
+
 /** A few leads and deals for the other companies, so the switcher has something to show. */
-async function seedOtherCompanies({ CO, U, A }) {
+async function seedOtherCompanies({ CO, U, A, C }) {
   const sku = async (company, code) => Product.findOne({ firm: company._id, sku: code });
   const item = async (company, code, quantity = 1) => {
     const p = await sku(company, code);
@@ -151,37 +161,49 @@ async function seedOtherCompanies({ CO, U, A }) {
   };
   const plan = [
     ['kabani', 'bdm', [
-      ['Sahya Hospital: patient-monitor PCB redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['PCB design', 'MedTech']],
-      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping']],
-      ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot builds']],
+      ['Sahya Hospital: patient-monitor PCB redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['PCB design', 'MedTech'], 'medtech_innovator'],
+      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping'], 'msme_owner'],
+      ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot builds'], 'rnd_lead'],
+      ['Malabar Cold Chain: custom door-sensor design', 'Malabar Cold Chain Pvt Ltd', 'won', [['KT-SVC-DESIGN', 1]], ['Product design', 'IoT'], 'msme_owner'],
     ]],
     ['oneiq', 'sales3', [
-      ['Nila Mills: attendance & payroll (MSME)', 'Nila Spinning Mills', 'demo_done', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Payroll']],
-      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance']],
+      ['Nila Mills: attendance & payroll (MSME)', 'Nila Spinning Mills', 'demo_done', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Payroll'], 'msme_owner'],
+      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance'], 'ops_manager'],
     ]],
     ['eventribe', 'bdm2', [
-      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'onboarding', [['ET-SETUP', 1]], ['Workshops']],
-      ['Silver Sands: wellness retreat tickets', 'Silver Sands Resort', 'first_event', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Retreats', 'Paid ticketing']],
+      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'won', [['ET-SETUP', 1]], ['Workshops'], 'training_provider'],
+      ['Silver Sands: wellness retreat tickets', 'Silver Sands Resort', 'first_event', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Retreats', 'Paid ticketing'], 'retreat_organiser'],
     ]],
   ];
   for (const [key, owner, deals] of plan) {
     const company = CO[key];
-    for (const [name, acc, stage, items, useCases] of deals) {
-      await new Deal({ firm: company._id, name, account: A[acc]._id, stage, owner: U[owner]._id, createdBy: U[owner]._id, useCases,
+    for (const [name, acc, stage, items, useCases, persona] of deals) {
+      await new Deal({ firm: company._id, name, account: A[acc]._id, stage, persona, owner: U[owner]._id, createdBy: U[owner]._id, useCases,
+        wonAt: stage === 'won' ? ago(45) : undefined,
         items: await Promise.all(items.map(([code, q]) => item(company, code, q))), expectedCloseDate: new Date(Date.now() + 30 * day),
         stageHistory: [{ stage, at: new Date(), by: U[owner]._id }] }).save();
     }
   }
   const leads = [
-    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website'],
-    ['kabani', 'bdm', 'Ann', 'R&D Head', 'MediSense Devices', 'Hospitals & healthcare', ['MedTech', 'PCB design'], 'referral'],
-    ['oneiq', 'sales3', 'Suresh', 'HR Manager', 'Kochi Garments', 'Manufacturing', ['Attendance', 'Payroll'], 'website'],
-    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin'],
-    ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Other', ['Meetups', 'Free events'], 'instagram'],
-    ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Other', ['Classes', 'Paid ticketing'], 'whatsapp'],
+    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website', 'hw_founder'],
+    ['kabani', 'bdm', 'Ann', 'R&D Head', 'MediSense Devices', 'Hospitals & healthcare', ['MedTech', 'PCB design'], 'referral', 'medtech_innovator'],
+    ['oneiq', 'sales3', 'Suresh', 'HR Manager', 'Kochi Garments', 'Manufacturing', ['Attendance', 'Payroll'], 'website', 'hr_admin'],
+    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin', 'startup_founder'],
+    ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Other', ['Meetups', 'Free events'], 'instagram', 'community_organiser'],
+    ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Other', ['Classes', 'Paid ticketing'], 'whatsapp', 'workshop_host'],
   ];
-  for (const [key, owner, firstName, title, company, industry, useCases, source] of leads) {
-    await Lead.create({ firm: CO[key]._id, owner: U[owner]._id, firstName, lastName: 'Demo', title, company, industry, useCases, source, status: 'new', score: 40,
+  for (const [key, owner, firstName, title, company, industry, useCases, source, persona] of leads) {
+    await Lead.create({ firm: CO[key]._id, owner: U[owner]._id, firstName, lastName: 'Demo', title, company, industry, useCases, source, persona, status: 'new', score: 40,
       email: `${firstName.toLowerCase()}@example.com`, consent: { email: true } });
   }
+
+  // A returning customer: a Harmonica customer's contact now asks OneIQ about attendance.
+  const known = C['Malabar Cold Chain Pvt Ltd'];
+  const match = await matchExistingCustomer({ email: known.email });
+  const lead = await Lead.create({ firm: CO.oneiq._id, owner: match.account.owner, firstName: known.firstName, lastName: known.lastName, title: known.title,
+    company: 'Malabar Cold Chain Pvt Ltd', email: known.email, phone: known.phone, industry: 'Cold storage', useCases: ['Attendance', 'Overtime'],
+    source: 'website', status: 'new', score: 70, persona: 'msme_owner', returning: true, existingAccount: match.account._id, matchReason: match.reason,
+    notes: 'Asked about shift attendance for 140 staff at the Feroke warehouse.' });
+  await Activity.create({ firm: CO.oneiq._id, type: 'call', priority: 'high', subject: `Returning customer: call ${known.firstName} within 2 hours`,
+    dueAt: new Date(Date.now() + 2 * 3600_000), lead: lead._id, account: match.account._id, owner: match.account.owner, system: true });
 }

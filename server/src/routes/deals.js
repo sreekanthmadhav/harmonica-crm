@@ -8,6 +8,7 @@ import { stagesOf } from '../models/Company.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
+import { refreshAccountStats } from '../services/customers.js';
 
 const router = Router();
 const populate = [
@@ -113,6 +114,7 @@ router.patch(
       await onWon(deal, req.user);
       emit('deal.won', { kind: 'deal', record: deal, before, user: req.user });
     }
+    if (['won', 'lost'].includes(stage) || before.stage === 'won') await refreshAccountStats(deal.account?._id || deal.account);
     if (stage === 'lost') emit('deal.lost', { kind: 'deal', record: deal, before, user: req.user });
     res.json(deal);
   }),
@@ -132,7 +134,7 @@ makeCrudRouter({
   router,
   populate,
   searchFields: ['name', 'nextStep'],
-  filterFields: ['stage', 'owner', 'account', 'contact', 'source'],
+  filterFields: ['stage', 'owner', 'account', 'contact', 'source', 'persona'],
 });
 
 export { onWon };

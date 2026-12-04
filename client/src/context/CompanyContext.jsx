@@ -55,6 +55,14 @@ export function CompanyProvider({ children }) {
       stages: stagesFor(company, meta),
       useCases: company?.useCases?.length ? company.useCases : meta?.useCases || [],
       byId: (id) => companies.find((c) => c._id === (id?._id || id)),
+      // Personas of the selected company (or every company in "all" view).
+      personas: (company ? [company] : companies).flatMap((c) => (c.personas || []).map((p) => ({ ...p, firm: c._id, firmName: c.shortName || c.name }))),
+      personaName: (firm, key) => {
+        if (!key) return '';
+        const co = companies.find((c) => c._id === (firm?._id || firm));
+        const list = co ? co.personas || [] : companies.flatMap((c) => c.personas || []);
+        return list.find((p) => p.key === key)?.name || key;
+      },
     };
   }, [companies, current, meta, loaded, load]);
 

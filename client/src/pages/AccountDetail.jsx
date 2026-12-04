@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Pencil, Plus, Trash2, Factory, Zap, Gauge, Fuel, Globe } from 'lucide-react';
+import { Pencil, Plus, Trash2, Factory, Zap, Gauge, Fuel, Globe, Trophy } from 'lucide-react';
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -8,6 +8,8 @@ import { useToast } from '../components/Toast.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
 import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, StatusBadge, Tabs, Empty, Modal, Field } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
+import Relationship from '../components/Relationship.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { accountFields, contactFields, dealFields, subscriptionFields } from '../lib/schemas.js';
 import { ACCOUNT_TYPE_STYLE, STAGE_COLOR, SUB_STATUS_STYLE } from '../lib/constants.js';
 import { inr, date, titleCase, num, personName } from '../lib/format.js';
@@ -26,6 +28,8 @@ export default function AccountDetail() {
   const [tab, setTab] = useState('activity');
   const [drawer, setDrawer] = useState(null);
   const [site, setSite] = useState(null);
+  const [dealDefaults, setDealDefaults] = useState(null);
+  const { company, byId } = useCompany();
 
   if (loading && !a) return <PageLoader />;
   if (!a) return <Empty title="Account not found" />;
@@ -48,7 +52,11 @@ export default function AccountDetail() {
     reload();
   };
 
-  const totalKw = (a.sites || []).reduce((s, x) => s + (x.connectedLoadKw || 0), 0);
+  const openDeal = (firm) => {
+    const target = firm ? byId(firm._id) : company;
+    setDealDefaults({ account: id, name: `${a.name}: `, ...(firm ? { firm: firm._id } : {}), stage: target?.pipeline?.[0]?.key });
+    setDrawer('deal');
+  };
   const mrr = (subs.data?.data || []).filter((s) => s.status !== 'cancelled').reduce((s, x) => s + x.mrr, 0);
   const openValue = (deals.data?.data || []).filter((d) => !['won', 'lost'].includes(d.stage)).reduce((s, d) => s + d.firstYearValue, 0);
 
@@ -57,13 +65,13 @@ export default function AccountDetail() {
       <PageHeader back={{ to: '/accounts', label: 'Accounts' }} title={a.name}
         subtitle={<span className="inline-flex items-center gap-2"><StatusBadge value={a.type} styles={ACCOUNT_TYPE_STYLE} />{a.industry}{a.address?.city && ` · ${a.address.city}`}</span>}
         actions={<>
-          {can('deals', 'create') && <button className="btn-outline" onClick={() => setDrawer('deal')}><Plus size={15} /> Deal</button>}
+          {can('deals', 'create') && <button className="btn-outline" onClick={() => openDeal()}><Plus size={15} /> Deal</button>}
           {can('accounts', 'update') && <button className="btn-outline" onClick={() => setDrawer('account')}><Pencil size={15} /> Edit</button>}
           {can('accounts', 'delete') && <button className="btn-ghost" onClick={async () => { if (window.confirm('Delete account?')) { await api.del(`/accounts/${id}`); nav('/accounts'); } }}><Trash2 size={15} /></button>}
         </>} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-        {[[Factory, 'Sites', num(a.sites?.length || 0)], [Zap, 'Connected load', totalKw ? `${num(totalKw)} kW` : '—'], [Gauge, 'Open pipeline', inr(openValue, { compact: true })], [Globe, 'MRR', inr(mrr, { compact: true })]].map(([Icon, l, v]) => (
+        {[[Factory, 'Sites', num(a.sites?.length || 0)], [Trophy, 'Lifetime value', inr(a.lifetimeValue || 0, { compact: true })], [Gauge, 'Open pipeline', inr(openValue, { compact: true })], [Globe, 'MRR', inr(mrr, { compact: true })]].map(([Icon, l, v]) => (
           <div key={l} className="card p-4 flex items-center gap-3"><div className="h-9 w-9 rounded-lg bg-neutral-100 flex items-center justify-center"><Icon size={17} className="text-brand-600" /></div><div><div className="text-[12px] text-neutral-500">{l}</div><div className="text-lg font-semibold">{v}</div></div></div>
         ))}
       </div>
@@ -101,7 +109,9 @@ export default function AccountDetail() {
           </Section>
         </div>
 
-        <div>
+        <div className="space-y-4">
+          <Relationship accountId={id} canCreateDeal={can('deals', 'create')} onCrossSell={(co) => openDeal(co)} />
+          <div>
           <Tabs value={tab} onChange={setTab} tabs={[
             { value: 'activity', label: 'Activity' },
             { value: 'contacts', label: 'Contacts', count: contacts.data?.total },
@@ -148,12 +158,13 @@ export default function AccountDetail() {
               {!subs.data?.data?.length && <Empty title="No subscriptions" />}
             </div>
           )}
+          </div>
         </div>
       </div>
 
       <RecordDrawer open={drawer === 'account'} onClose={() => setDrawer(null)} title="Edit account" endpoint="/accounts" fields={accountFields} record={a} onSaved={reload} />
       <RecordDrawer open={drawer === 'contact'} onClose={() => setDrawer(null)} title="New contact" endpoint="/contacts" fields={contactFields} defaults={{ account: id, consent: { email: true } }} onSaved={() => contacts.reload()} />
-      <RecordDrawer open={drawer === 'deal'} onClose={() => setDrawer(null)} title="New deal" endpoint="/deals" fields={dealFields} defaults={{ account: id, name: `${a.name}: `, stage: 'discovery' }} onSaved={(d) => nav(`/deals/${d._id}`)} />
+      <RecordDrawer open={drawer === 'deal'} onClose={() => setDrawer(null)} title="New deal" endpoint="/deals" fields={dealFields} defaults={dealDefaults || { account: id, name: `${a.name}: ` }} onSaved={(d) => nav(`/deals/${d._id}`)} />
       <RecordDrawer open={drawer === 'sub'} onClose={() => setDrawer(null)} title="New subscription" endpoint="/subscriptions" fields={subscriptionFields} defaults={{ account: id, status: 'active', billingCycle: 'yearly', autoRenew: true }} onSaved={() => subs.reload()} />
 
       <Modal open={Boolean(site)} onClose={() => setSite(null)} title={site?._idx != null ? 'Edit site' : 'Add site'} footer={<><button className="btn-outline" onClick={() => setSite(null)}>Cancel</button><button className="btn-primary" disabled={!site?.name} onClick={saveSite}>Save</button></>}>

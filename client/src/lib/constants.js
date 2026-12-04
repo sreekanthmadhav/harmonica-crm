@@ -68,3 +68,18 @@ export const ACCOUNT_TYPE_STYLE = {
   channel: 'bg-amber-50 text-amber-700 border-amber-200',
   churned: 'bg-neutral-100 text-neutral-500 border-neutral-200',
 };
+
+/** Customer tier across the whole group (computed from won deals). */
+export const TIER_STYLE = {
+  prospect: 'bg-neutral-50 text-neutral-600 border-neutral-200',
+  customer: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  repeat: 'bg-sky-50 text-sky-700 border-sky-200',
+  key: 'bg-neutral-900 text-white border-neutral-900',
+};
+export const TIER_LABEL = { prospect: 'Prospect', customer: 'Customer', repeat: 'Repeat customer', key: 'Key account' };
+export const TIER_HINT = {
+  prospect: 'Has not bought yet',
+  customer: 'Bought once',
+  repeat: 'Bought twice, or from two companies in the group',
+  key: 'Bought three times, or ₹10 lakh or more in total',
+};

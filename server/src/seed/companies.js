@@ -1,3 +1,4 @@
+import { PROFILES, personasFor } from './profiles.js';
 /**
  * The group's companies and their catalogues, taken from their websites (Dec 2026).
  * `price: 0` means the website lists no price ("price on request"): fill it in from the Products page.
@@ -121,7 +122,7 @@ export const COMPANIES = [
 export async function createCompanies({ Company, Product }, { demoPrices = false, skipProductsFor = [] } = {}) {
   const out = {};
   for (const { key, products, ...data } of COMPANIES) {
-    const company = await Company.create(data);
+    const company = await Company.create({ ...data, profile: PROFILES[key]?.profile, personas: personasFor(key) });
     out[key] = company;
     if (skipProductsFor.includes(key)) continue;
     await Product.insertMany(

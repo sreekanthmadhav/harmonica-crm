@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { Account, Contact, Product, Activity, Subscription } from '../models/index.js';
 import { makeCrudRouter } from './crud.js';
+import { authorize, scopeFilter } from '../middleware/auth.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { notFound } from '../utils/httpError.js';
+import { relationship } from '../services/customers.js';
 
 const ownerPop = { path: 'owner', select: 'name avatarColor' };
 
@@ -11,7 +15,7 @@ export const accounts = makeCrudRouter({
   companyScoped: false,
   populate: [ownerPop],
   searchFields: ['name', 'industry', 'address.city', 'email', 'gstin'],
-  filterFields: ['type', 'industry', 'owner', 'health', 'tags'],
+  filterFields: ['type', 'industry', 'owner', 'health', 'tags', 'tier'],
 });
 
 export const contacts = makeCrudRouter({
@@ -21,7 +25,7 @@ export const contacts = makeCrudRouter({
   companyScoped: false,
   populate: [ownerPop, { path: 'account', select: 'name' }],
   searchFields: ['firstName', 'lastName', 'email', 'phone', 'title'],
-  filterFields: ['account', 'owner', 'decisionRole'],
+  filterFields: ['account', 'owner', 'decisionRole', 'persona'],
 });
 
 export const products = makeCrudRouter({
@@ -75,3 +79,15 @@ export const subscriptions = makeCrudRouter({
 });
 
 export default Router;
+
+/** The account's relationship with every company in the group, and what it has not bought yet. */
+accounts.get(
+  '/:id/relationship',
+  authorize('accounts', 'read'),
+  asyncHandler(async (req, res) => {
+    const acc = await Account.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)) })
+      .select('name tier lifetimeValue wonDeals firstPurchaseAt lastPurchaseAt firmsBought');
+    if (!acc) throw notFound('Account not found');
+    res.json({ account: acc, ...(await relationship(acc._id, req.companyIds)) });
+  }),
+);

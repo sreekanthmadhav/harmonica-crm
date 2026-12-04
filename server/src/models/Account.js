@@ -30,6 +30,13 @@ const accountSchema = new mongoose.Schema(
     owner: ownerField,
     createdBy: { type: ObjectId, ref: 'User' },
     health: { type: String, enum: ['good', 'watch', 'at_risk'], default: 'good' },
+    // Relationship stats across all group companies (kept up to date by services/customers.js)
+    tier: { type: String, enum: ['prospect', 'customer', 'repeat', 'key'], default: 'prospect', index: true },
+    lifetimeValue: { type: Number, default: 0 },
+    wonDeals: { type: Number, default: 0 },
+    firmsBought: [{ type: ObjectId, ref: 'Company' }],
+    firstPurchaseAt: Date,
+    lastPurchaseAt: Date,
   },
   baseOptions,
 );

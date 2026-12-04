@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users2, Building2, Contact2, KanbanSquare, CheckSquare, Repeat, Package, Megaphone,
-  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase,
+  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, Radar, BookUser,
 } from 'lucide-react';
 import CompanySwitcher from './CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
@@ -11,17 +11,19 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Logo, PhaseWaves } from './Brand.jsx';
 import { Avatar, Badge } from './ui.jsx';
 import { api } from '../api/client.js';
-import { useDebounced } from '../api/hooks.js';
+import { useDebounced, useFetch } from '../api/hooks.js';
 import { ROLE_STYLE } from '../lib/constants.js';
 
 const NAV = [
   { group: 'Sell', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, res: 'dashboard', end: true },
+    { to: '/radar', label: 'Follow-up radar', icon: Radar, res: 'dashboard', badge: 'radar' },
     { to: '/leads', label: 'Leads', icon: Users2, res: 'leads' },
     { to: '/deals', label: 'Pipeline', icon: KanbanSquare, res: 'deals' },
     { to: '/accounts', label: 'Accounts', icon: Building2, res: 'accounts' },
     { to: '/contacts', label: 'Contacts', icon: Contact2, res: 'contacts' },
     { to: '/activities', label: 'Tasks & activities', icon: CheckSquare, res: 'activities' },
+    { to: '/profiles', label: 'Customer profiles', icon: BookUser, res: 'companies' },
   ] },
   { group: 'Grow', items: [
     { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, res: 'subscriptions' },
@@ -93,6 +95,10 @@ export default function Layout() {
   const { current, loaded, company } = useCompany();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const { pathname } = useLocation();
+  // Refreshes when the company or the page changes, so the badge follows the work.
+  const radar = useFetch(loaded && can('dashboard', 'read') ? '/attention' : null, { c: current }, [pathname]);
+  const radarCount = radar.data?.total || 0;
 
   const sidebar = (
     <aside className="flex flex-col h-full bg-ink text-neutral-300 w-[240px]">
@@ -106,10 +112,11 @@ export default function Layout() {
           return (
             <div key={g.group}>
               <div className="px-2 mb-1.5 text-[10.5px] font-semibold tracking-[.16em] uppercase text-neutral-500">{g.group}</div>
-              {items.map(({ to, label, icon: Icon, end }) => (
+              {items.map(({ to, label, icon: Icon, end, badge }) => (
                 <NavLink key={to} to={to} end={end} onClick={() => setMobileOpen(false)}
                   className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-2.5 h-9 text-[13.5px] transition ${isActive ? 'bg-white/10 text-white' : 'hover:bg-white/5 hover:text-white'}`}>
-                  {({ isActive }) => (<><Icon size={17} className={isActive ? 'text-brand-500' : 'text-neutral-500 group-hover:text-neutral-300'} />{label}</>)}
+                  {({ isActive }) => (<><Icon size={17} className={isActive ? 'text-brand-500' : 'text-neutral-500 group-hover:text-neutral-300'} />{label}
+                    {badge === 'radar' && radarCount > 0 && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-brand-600 text-white text-[11px] font-semibold grid place-items-center tabular-nums">{radarCount > 99 ? '99+' : radarCount}</span>}</>)}
                 </NavLink>
               ))}
             </div>

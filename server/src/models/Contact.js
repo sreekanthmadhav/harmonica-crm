@@ -12,6 +12,7 @@ const contactSchema = new mongoose.Schema(
     phone: String,
     whatsapp: String,
     linkedin: String,
+    persona: { type: String, index: true },
     decisionRole: {
       type: String,
       enum: ['economic_buyer', 'technical_buyer', 'user', 'influencer', 'champion', 'other'],

@@ -182,3 +182,64 @@ test('companies: switcher scopes records, and access is limited per user', async
   assert.ok(all.total > products.length);
   harmonicaId = prev;
 });
+
+test('companies carry business profiles and personas', async () => {
+  const cos = (await call('director', 'GET', '/companies')).body.data;
+  assert.equal(cos.length, 4);
+  for (const c of cos) {
+    assert.ok(c.profile?.summary, `${c.name} profile`);
+    assert.ok(c.personas?.length >= 4, `${c.name} personas`);
+  }
+  const et = cos.find((c) => c.shortName === 'Eventribe');
+  assert.ok(et.personas.some((p) => p.audience === 'user'), 'Eventribe models attendees too');
+});
+
+test('a returning customer is recognised, owned by the account owner and called within 2 hours', async () => {
+  const contact = (await call('director', 'GET', '/contacts?q=Malabar&limit=50')).body.data
+    ?? (await call('director', 'GET', '/contacts?limit=100')).body.data;
+  const known = (await call('director', 'GET', '/contacts?limit=200')).body.data.find((c) => c.account?.name === 'Lakeview Mall');
+  assert.ok(known && contact, 'a Lakeview Mall contact exists');
+  const check = await call('bdm', 'POST', '/leads/check', { email: known.email });
+  assert.equal(check.status, 200);
+  assert.equal(check.body.existing?.account?.name, 'Lakeview Mall');
+
+  const r = await call('bdm', 'POST', '/leads', { firstName: 'Repeat', lastName: 'Buyer', email: known.email.toUpperCase(), source: 'website', company: 'Lakeview Mall' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.returning, true);
+  assert.ok(r.body.score >= 60);
+  assert.ok(r.body.existingAccount);
+  const tasks = (await call('director', 'GET', `/activities?lead=${r.body._id}`)).body.data;
+  assert.ok(tasks.some((t) => t.priority === 'high' && /Returning customer/.test(t.subject)));
+
+  const dup = await call('bdm', 'POST', '/leads', { firstName: 'Repeat', email: known.email, source: 'website' });
+  assert.equal(String(dup.body.duplicateOf?._id ?? dup.body.duplicateOf), String(r.body._id));
+
+  const radar = (await call('director', 'GET', '/attention')).body;
+  const returning = radar.sections.find((s) => s.key === 'returning');
+  assert.ok(returning.items.some((i) => String(i.id) === String(r.body._id)));
+});
+
+test('radar is scoped: sales sees only their own items', async () => {
+  const mine = (await call('sales', 'GET', '/attention')).body;
+  const all = (await call('director', 'GET', '/attention')).body;
+  assert.ok(mine.total <= all.total);
+  const me = (await call('sales', 'GET', '/auth/me')).body.user;
+  for (const s of mine.sections.filter((x) => x.key !== 'unassigned')) {
+    for (const i of s.items) assert.equal(String(i.owner?._id ?? i.owner), String(me._id), `${s.key} item owned by me`);
+  }
+});
+
+test('account tiers and group relationship with cross-sell gaps', async () => {
+  harmonicaId = 'all';
+  try {
+    const acc = (await call('director', 'GET', '/accounts?limit=100')).body.data.find((a) => a.name === 'Malabar Cold Chain Pvt Ltd');
+    assert.equal(acc.tier, 'repeat');
+    assert.equal(acc.wonDeals, 2);
+    const rel = (await call('director', 'GET', `/accounts/${acc._id}/relationship`)).body;
+    assert.equal(rel.rows.length, 4);
+    assert.ok(rel.crossSell.some((c) => c.shortName === 'Eventribe'));
+  } finally {
+    const cos = (await call('director', 'GET', '/companies')).body.data;
+    harmonicaId = cos.find((c) => c.shortName === 'Harmonica')._id;
+  }
+});

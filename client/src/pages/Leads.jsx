@@ -5,6 +5,12 @@ import { OwnerCell, StatusBadge, Badge } from '../components/ui.jsx';
 import { LEAD_STATUS_STYLE } from '../lib/constants.js';
 import { inr, titleCase, relative } from '../lib/format.js';
 import { useFetch } from '../api/hooks.js';
+import { useCompany } from '../context/CompanyContext.jsx';
+import { RotateCcw } from 'lucide-react';
+
+export function ReturningBadge() {
+  return <Badge className="bg-red-50 text-brand-700 border-red-200 gap-1"><RotateCcw size={11} />Returning</Badge>;
+}
 
 export function ScoreBar({ score = 0 }) {
   const color = score >= 70 ? '#16a34a' : score >= 40 ? '#f9a825' : '#a3a3a3';
@@ -19,6 +25,7 @@ export function ScoreBar({ score = 0 }) {
 export default function Leads() {
   const { meta, can } = useAuth();
   const { data: users } = useFetch(can('users', 'read') ? '/users' : null);
+  const { personas, personaName, isAll } = useCompany();
   return (
     <ListPage
       title="Leads"
@@ -33,11 +40,14 @@ export default function Leads() {
       filters={[
         { key: 'status', label: 'Status', options: (meta?.leadStatuses || []).map((s) => ({ value: s, label: titleCase(s) })) },
         { key: 'source', label: 'Source', options: (meta?.leadSources || []).map((s) => ({ value: s, label: titleCase(s) })) },
+        ...(personas.length ? [{ key: 'persona', label: 'Persona', options: personas.filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: isAll ? `${p.firmName}: ${p.name}` : p.name })) }] : []),
+        { key: 'returning', label: 'Customer', options: [{ value: 'true', label: 'Returning customers' }, { value: 'false', label: 'New contacts' }] },
         { key: 'industry', label: 'Industry', options: meta?.industries || [] },
         ...(users?.data ? [{ key: 'owner', label: 'Owner', options: [{ value: 'me', label: 'Me' }, ...users.data.map((u) => ({ value: u._id, label: u.name }))] }] : []),
       ]}
       columns={[
-        { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium">{r.name}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
+        { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium flex items-center gap-2">{r.name}{r.returning && <ReturningBadge />}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
+        { key: 'persona', label: 'Persona', render: (r) => (r.persona ? <span className="text-[13px] text-neutral-700">{personaName(r.firm, r.persona)}</span> : <span className="text-neutral-300">—</span>), csv: (r) => personaName(r.firm, r.persona) },
         { key: 'company', label: 'Company', render: (r) => <div><div>{r.company}</div><div className="text-[12px] text-neutral-500">{[r.industry, r.city].filter(Boolean).join(' · ')}</div></div>, csv: (r) => r.company },
         { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} styles={LEAD_STATUS_STYLE} />, csv: (r) => r.status },
         { key: 'source', label: 'Source', render: (r) => <Badge>{titleCase(r.source)}</Badge>, csv: (r) => r.source },

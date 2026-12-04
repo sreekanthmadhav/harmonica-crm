@@ -2,9 +2,10 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Loader2, Inbox, ChevronLeft, ChevronRight } from 'lucide-react';
 import { titleCase } from '../lib/format.js';
+import { TIER_STYLE, TIER_LABEL, TIER_HINT } from '../lib/constants.js';
 
-export function Badge({ children, className = '', style }) {
-  return <span style={style} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium leading-4 whitespace-nowrap ${className || 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>{children}</span>;
+export function Badge({ children, className = '', style, title }) {
+  return <span title={title} style={style} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium leading-4 whitespace-nowrap ${className || 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>{children}</span>;
 }
 
 export function StatusBadge({ value, styles }) {
@@ -172,4 +173,8 @@ export function Section({ title, action, children, className = '', bodyClass = '
       <div className={bodyClass}>{children}</div>
     </div>
   );
+}
+
+export function TierBadge({ tier = 'prospect' }) {
+  return <Badge className={TIER_STYLE[tier]} title={TIER_HINT[tier]}>{TIER_LABEL[tier]}</Badge>;
 }

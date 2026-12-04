@@ -47,6 +47,8 @@ export function makeCrudRouter({
   ownerScoped = true,
   companyScoped = true,
   extraFilter,
+  beforeCreate,
+  afterCreate,
   router = Router(),
 }) {
   const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases' };
@@ -101,8 +103,10 @@ export function makeCrudRouter({
       if (ownerScoped) body = enforceOwner(req.user, body, true);
       else if (Model.schema.path('owner') && !body.owner) body.owner = req.user._id;
       if (companyScoped) body.firm = resolveCompanyForCreate(req, body.firm);
+      if (beforeCreate) body = (await beforeCreate(body, req)) || body;
       const doc = new Model({ ...body, createdBy: req.user._id });
       await doc.save();
+      if (afterCreate) await afterCreate(doc, req);
       await doc.populate(pop);
       if (kind) emit(`${kind}.created`, { kind, record: doc, user: req.user });
       res.status(201).json(doc);

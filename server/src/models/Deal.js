@@ -31,6 +31,7 @@ const dealSchema = new mongoose.Schema(
     firstYearValue: { type: Number, default: 0 },
     amountOverride: Number,
     currency: { type: String, default: 'INR' },
+    persona: { type: String, index: true },
     useCases: [String],
     sites: Number,
     devices: Number,

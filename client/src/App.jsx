@@ -5,6 +5,8 @@ import { PageLoader, Empty } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Leads from './pages/Leads.jsx';
+import Radar from './pages/Radar.jsx';
+import Profiles from './pages/Profiles.jsx';
 import LeadDetail from './pages/LeadDetail.jsx';
 import Accounts from './pages/Accounts.jsx';
 import AccountDetail from './pages/AccountDetail.jsx';
@@ -45,6 +47,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={g('dashboard', <Dashboard />)} />
+        <Route path="radar" element={g('dashboard', <Radar />)} />
+        <Route path="profiles" element={g('companies', <Profiles />)} />
         <Route path="leads" element={g('leads', <Leads />)} />
         <Route path="leads/:id" element={g('leads', <LeadDetail />)} />
         <Route path="accounts" element={g('accounts', <Accounts />)} />

@@ -5,6 +5,8 @@ import { makeCrudRouter } from './crud.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
+import { matchExistingCustomer, findDuplicateLead } from '../services/customers.js';
+import { ROLES } from '../config/roles.js';
 
 const router = Router();
 
@@ -22,7 +24,7 @@ router.post(
     const { createDeal = true, dealName, accountId } = req.body || {};
     const owner = lead.owner || req.user._id;
 
-    let account = accountId ? await Account.findById(accountId) : null;
+    let account = accountId ? await Account.findById(accountId) : lead.existingAccount ? await Account.findById(lead.existingAccount) : null;
     if (!account && lead.company) {
       account = await Account.findOne({ name: new RegExp(`^${lead.company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
     }
@@ -59,6 +61,7 @@ router.post(
         contact: contact._id,
         lead: lead._id,
         source: lead.source,
+        persona: lead.persona,
         useCases: lead.useCases,
         devices: lead.estimatedDevices,
         amountOverride: lead.estimatedValue || undefined,
@@ -83,14 +86,63 @@ router.post(
   }),
 );
 
+/** Check a would-be lead against existing customers and open leads (used by the form before saving). */
+router.post(
+  '/check',
+  authorize('leads', 'read'),
+  asyncHandler(async (req, res) => {
+    const match = await matchExistingCustomer(req.body || {});
+    const dup = req.company ? await findDuplicateLead({ ...req.body, firm: req.company._id }) : null;
+    res.json({
+      existing: match ? { account: { _id: match.account._id, name: match.account.name, tier: match.account.tier, lifetimeValue: match.account.lifetimeValue }, reason: match.reason } : null,
+      duplicate: dup ? { _id: dup._id, name: dup.name, status: dup.status } : null,
+    });
+  }),
+);
+
+/** Returning customers: flag the lead, route it to the account owner, and give it a fast, high-priority follow-up. */
+async function beforeCreate(body, req) {
+  const match = await matchExistingCustomer(body);
+  if (match?.account) {
+    body.returning = true;
+    body.existingAccount = match.account._id;
+    body.matchReason = match.reason;
+    body.score = Math.max(body.score || 0, 60);
+    const ownScope = ROLES[req.user.role]?.scope === 'own';
+    if (!ownScope && !req.body.owner && match.account.owner) body.owner = match.account.owner;
+  }
+  const dup = await findDuplicateLead(body);
+  if (dup) body.duplicateOf = dup._id;
+  return body;
+}
+
+async function afterCreate(lead) {
+  if (!lead.returning) return;
+  const acc = await Account.findById(lead.existingAccount).select('name tier');
+  await Activity.create({
+    firm: lead.firm,
+    type: 'call',
+    priority: 'high',
+    subject: `Returning customer: call ${lead.firstName} (${acc?.name || lead.company}) within 2 hours`,
+    notes: `${lead.matchReason}. Treat as an existing customer: check their history on the account before calling.`,
+    dueAt: new Date(Date.now() + 2 * 3_600_000),
+    lead: lead._id,
+    account: lead.existingAccount,
+    owner: lead.owner,
+    system: true,
+  });
+}
+
 makeCrudRouter({
   Model: Lead,
+  beforeCreate,
+  afterCreate,
   resource: 'leads',
   kind: 'lead',
   router,
-  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }],
+  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }],
   searchFields: ['firstName', 'lastName', 'company', 'email', 'phone', 'city'],
-  filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags'],
+  filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags', 'persona', 'returning'],
 });
 
 export default router;

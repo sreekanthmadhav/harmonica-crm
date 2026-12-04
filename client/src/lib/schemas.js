@@ -2,9 +2,12 @@
 import { stagesFor } from '../context/CompanyContext.jsx';
 
 // Shown only in "All companies" view when creating; otherwise the record goes to the selected company.
-const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', required: true, placeholder: 'Pick a company…', hidden: (v, { company }) => !company.isAll || Boolean(v._id) };
+const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', required: true, placeholder: 'Pick a company…', hidden: (v, { company }) => Boolean(v._id) || (!company.isAll && !v.firm) };
 const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
 const useCaseOptions = (m, c, v) => companyOf(c, v)?.useCases?.length ? companyOf(c, v).useCases : m?.useCases;
+// Personas come from the company's customer profile (Companies page). Hidden when the company has none.
+const personaOptions = (_m, c, v) => (companyOf(c, v)?.personas || []).filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: p.name }));
+const persona = { name: 'persona', label: 'Customer persona', type: 'select', options: personaOptions, half: true, hidden: (v, { company }) => !personaOptions(null, company, v).length };
 const owner = { name: 'owner', label: 'Owner', type: 'ref', source: 'user', half: true, placeholder: 'Me', hidden: (_v, { can }) => !can('users', 'read') };
 
 export const leadFields = [
@@ -19,6 +22,7 @@ export const leadFields = [
   { section: 'Company & site' },
   { name: 'company', label: 'Company', half: true },
   { name: 'industry', label: 'Industry', type: 'select', options: (m) => m?.industries, half: true },
+  persona,
   { name: 'city', label: 'City', half: true },
   { name: 'state', label: 'State', half: true },
   { name: 'connectedLoadKw', label: 'Connected load (kW)', type: 'number', half: true },
@@ -68,6 +72,7 @@ export const contactFields = [
   { name: 'title', label: 'Job title', half: true },
   { name: 'department', label: 'Department', half: true },
   { name: 'decisionRole', label: 'Buying role', type: 'select', options: ['economic_buyer', 'technical_buyer', 'user', 'influencer', 'champion', 'other'], half: true },
+  { name: 'persona', label: 'Customer persona', type: 'select', half: true, options: (_m, c) => (c.isAll ? c.companies : [c.company]).flatMap((co) => (co?.personas || []).map((p) => ({ value: p.key, label: c.isAll ? `${co.shortName || co.name}: ${p.name}` : p.name }))) },
   owner,
   { name: 'email', label: 'Email', type: 'email', half: true },
   { name: 'phone', label: 'Phone', half: true },
@@ -91,6 +96,7 @@ export const dealFields = [
   { name: 'devices', label: 'Devices / points', type: 'number', half: true },
   { name: 'amountOverride', label: 'Value override (₹)', type: 'number', half: true, hint: 'Leave empty to use line items' },
   { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true },
+  persona,
   { name: 'useCases', label: 'Use cases', type: 'multi', options: useCaseOptions },
   { name: 'nextStep', label: 'Next step' },
   { name: 'competitorNotes', label: 'Competition notes (internal)', type: 'textarea', rows: 2 },

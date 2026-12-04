@@ -10,7 +10,8 @@ import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, Empty, Modal }
 import Timeline from '../components/Timeline.jsx';
 import { dealFields } from '../lib/schemas.js';
 import { stageColor } from '../lib/constants.js';
-import { stagesFor } from '../context/CompanyContext.jsx';
+import { stagesFor, useCompany } from '../context/CompanyContext.jsx';
+import PersonaCard from '../components/PersonaCard.jsx';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase, personName, dateTime } from '../lib/format.js';
 
@@ -175,6 +176,7 @@ export default function DealDetail() {
               <div className="text-sm text-neutral-500">{deal.contact.phone}</div>
             </Section>
           )}
+          <PersonaCardFor deal={deal} />
           {deal.competitorNotes && <Section title="Competition (internal)"><p className="text-sm text-neutral-600 whitespace-pre-line">{deal.competitorNotes}</p></Section>}
           <Section title="Stage history">
             {[...(deal.stageHistory || [])].reverse().map((h, i) => (
@@ -194,4 +196,9 @@ export default function DealDetail() {
       </Modal>
     </div>
   );
+}
+
+function PersonaCardFor({ deal }) {
+  const { byId } = useCompany();
+  return <PersonaCard company={byId(deal.firm)} personaKey={deal.persona} />;
 }
