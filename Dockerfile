@@ -6,6 +6,9 @@ COPY server/package.json server/
 COPY client/package.json client/
 RUN npm ci
 COPY . .
+# Set to false to hide the demo-login buttons on the sign-in page
+ARG VITE_SHOW_DEMO_LOGINS=true
+ENV VITE_SHOW_DEMO_LOGINS=$VITE_SHOW_DEMO_LOGINS
 RUN npm run build
 
 # ---- runtime: Express API that also serves the built client ----

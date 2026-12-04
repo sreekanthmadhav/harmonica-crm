@@ -74,6 +74,21 @@ Demo companies and people are fictional. **Product prices in the seed are placeh
 | `npm run build` | Build the client into `client/dist` (served by the API in production) |
 | `npm start` | Run the API in production mode |
 
+## Starting fresh (remove demo data)
+
+This deletes **every** record and leaves one admin login:
+
+```bash
+# Docker
+docker compose exec -e ADMIN_EMAIL=you@company.com -e ADMIN_NAME="Your Name" app node server/src/seed/reset.js --yes
+# Local
+ADMIN_EMAIL=you@company.com npm run reset -w server -- --yes
+```
+
+A temporary password is printed if `ADMIN_PASSWORD` is not set. Also set `SEED_ON_START=false` and
+`VITE_SHOW_DEMO_LOGINS=false` in `.env` (then `docker compose up --build -d`) so demo data is not reloaded and the
+demo buttons disappear from the sign-in page.
+
 ## Configuration
 
 All settings are environment variables; see [`.env.example`](.env.example).
