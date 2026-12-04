@@ -12,7 +12,8 @@ const { createApp } = await import('../src/app.js');
 const { seedDatabase } = await import('../src/seed/seedDatabase.js');
 const { registerAutomationListeners } = await import('../src/automation/engine.js');
 const { processDueMessages } = await import('../src/automation/worker.js');
-const { Message, Subscription } = await import('../src/models/index.js');
+const { Message, Subscription, Company, Product } = await import('../src/models/index.js');
+const { syncCompanies } = await import('../src/seed/companies.js');
 
 let server;
 let base;
@@ -188,10 +189,11 @@ test('companies carry business profiles and personas', async () => {
   assert.equal(cos.length, 4);
   for (const c of cos) {
     assert.ok(c.profile?.summary, `${c.name} profile`);
-    assert.ok(c.personas?.length >= 4, `${c.name} personas`);
+    assert.ok(c.profile?.personas?.length >= 4, `${c.name} personas`);
+    assert.ok(c.profile?.qualification?.length >= 4, `${c.name} qualification questions`);
   }
   const et = cos.find((c) => c.shortName === 'Eventribe');
-  assert.ok(et.personas.some((p) => p.audience === 'user'), 'Eventribe models attendees too');
+  assert.ok(et.profile.personas.some((p) => p.audience === 'user'), 'Eventribe models attendees too');
 });
 
 test('a returning customer is recognised, owned by the account owner and called within 2 hours', async () => {
@@ -210,6 +212,12 @@ test('a returning customer is recognised, owned by the account owner and called 
   assert.ok(r.body.existingAccount);
   const tasks = (await call('director', 'GET', `/activities?lead=${r.body._id}`)).body.data;
   assert.ok(tasks.some((t) => t.priority === 'high' && /Returning customer/.test(t.subject)));
+
+  // The flag cannot be set or cleared from a request body.
+  const edited = (await call('bdm', 'PATCH', `/leads/${r.body._id}`, { returning: false, notes: 'x' })).body;
+  assert.equal(edited.returning, true);
+  const sneaky = (await call('bdm', 'POST', '/leads', { firstName: 'New', email: 'brand-new@example.org', returning: true, source: 'website' })).body;
+  assert.equal(sneaky.returning, false);
 
   const dup = await call('bdm', 'POST', '/leads', { firstName: 'Repeat', email: known.email, source: 'website' });
   assert.equal(String(dup.body.duplicateOf?._id ?? dup.body.duplicateOf), String(r.body._id));
@@ -233,7 +241,7 @@ test('account tiers and group relationship with cross-sell gaps', async () => {
   harmonicaId = 'all';
   try {
     const acc = (await call('director', 'GET', '/accounts?limit=100')).body.data.find((a) => a.name === 'Malabar Cold Chain Pvt Ltd');
-    assert.equal(acc.tier, 'repeat');
+    assert.equal(acc.tier, 'group', 'bought from two companies');
     assert.equal(acc.wonDeals, 2);
     const rel = (await call('director', 'GET', `/accounts/${acc._id}/relationship`)).body;
     assert.equal(rel.rows.length, 4);
@@ -242,4 +250,53 @@ test('account tiers and group relationship with cross-sell gaps', async () => {
     const cos = (await call('director', 'GET', '/companies')).body.data;
     harmonicaId = cos.find((c) => c.shortName === 'Harmonica')._id;
   }
+});
+
+test('a second won deal with one company makes a repeat customer', async () => {
+  const acc = (await call('director', 'POST', '/accounts', { name: 'Twice Ltd' })).body;
+  for (const name of ['One', 'Two']) {
+    const d = (await call('director', 'POST', '/deals', { name, account: acc._id })).body;
+    const won = await call('director', 'PATCH', `/deals/${d._id}/stage`, { stage: 'won' });
+    assert.equal(won.status, 200);
+  }
+  assert.equal((await call('director', 'GET', `/accounts/${acc._id}`)).body.tier, 'repeat');
+});
+
+test('radar shows the care rules, stale leads and cross-sell chances', async () => {
+  harmonicaId = 'all';
+  try {
+    const radar = (await call('director', 'GET', '/attention')).body;
+    assert.ok(radar.careRules.length >= 5);
+    for (const key of ['returning', 'unassigned', 'untouched', 'stale_leads', 'no_followup', 'overdue_deals', 'stale_deals', 'renewals', 'quiet_customers', 'cross_sell']) {
+      assert.ok(radar.sections.some((s) => s.key === key), key);
+    }
+  } finally {
+    const cos = (await call('director', 'GET', '/companies')).body.data;
+    harmonicaId = cos.find((c) => c.shortName === 'Harmonica')._id;
+  }
+});
+
+// Keep last: it removes and re-adds a company.
+test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
+  const before = await Company.countDocuments();
+  const leadCount = await mongoose.connection.db.collection('leads').countDocuments();
+  assert.deepEqual((await syncCompanies({ Company, Product })).created, []);
+  const ev = await Company.findOne({ name: 'Eventribe' });
+  await Product.deleteMany({ firm: ev._id });
+  await Company.deleteOne({ _id: ev._id });
+  const res = await syncCompanies({ Company, Product });
+  assert.deepEqual(res.created, ['Eventribe']);
+  assert.equal(await Company.countDocuments(), before);
+  assert.equal(await mongoose.connection.db.collection('leads').countDocuments(), leadCount);
+  const again = await Company.findOne({ name: 'Eventribe' });
+  assert.ok((await Product.countDocuments({ firm: again._id })) > 0);
+  for (const c of await Company.find()) assert.ok(c.profile?.personas?.length >= 3, `${c.name} has personas`);
+
+  // An edited profile is kept; only missing sections are filled.
+  const k = await Company.findOne({ name: 'Kabani Tech' });
+  await Company.updateOne({ _id: k._id }, { $set: { 'profile.summary': 'Edited by the CEO', 'profile.qualification': [] } });
+  await syncCompanies({ Company, Product });
+  const k2 = await Company.findById(k._id).lean();
+  assert.equal(k2.profile.summary, 'Edited by the CEO');
+  assert.ok(k2.profile.qualification.length > 0);
 });

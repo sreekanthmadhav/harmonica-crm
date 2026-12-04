@@ -7,7 +7,8 @@ import { notFound } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
 import { resolveCompanyForCreate } from '../middleware/company.js';
 
-const PROTECTED = ['_id', 'id', 'createdBy', 'createdAt', 'updatedAt', '__v'];
+// Customer stats and returning-customer flags are worked out by services/customers.js, never sent by clients.
+const PROTECTED = ['_id', 'id', 'createdBy', 'createdAt', 'updatedAt', '__v', 'tier', 'lifetimeValue', 'wonDeals', 'firmsBought', 'firstPurchaseAt', 'lastPurchaseAt', 'lastTouchAt', 'dormant', 'returning', 'existingAccount', 'matchReason', 'duplicateOf'];
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

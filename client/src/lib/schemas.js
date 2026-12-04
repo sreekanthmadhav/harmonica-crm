@@ -6,7 +6,7 @@ const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', r
 const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
 const useCaseOptions = (m, c, v) => companyOf(c, v)?.useCases?.length ? companyOf(c, v).useCases : m?.useCases;
 // Personas come from the company's customer profile (Companies page). Hidden when the company has none.
-const personaOptions = (_m, c, v) => (companyOf(c, v)?.personas || []).filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: p.name }));
+const personaOptions = (_m, c, v) => (companyOf(c, v)?.profile?.personas || []).filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: p.name }));
 const persona = { name: 'persona', label: 'Customer persona', type: 'select', options: personaOptions, half: true, hidden: (v, { company }) => !personaOptions(null, company, v).length };
 const owner = { name: 'owner', label: 'Owner', type: 'ref', source: 'user', half: true, placeholder: 'Me', hidden: (_v, { can }) => !can('users', 'read') };
 
@@ -72,7 +72,7 @@ export const contactFields = [
   { name: 'title', label: 'Job title', half: true },
   { name: 'department', label: 'Department', half: true },
   { name: 'decisionRole', label: 'Buying role', type: 'select', options: ['economic_buyer', 'technical_buyer', 'user', 'influencer', 'champion', 'other'], half: true },
-  { name: 'persona', label: 'Customer persona', type: 'select', half: true, options: (_m, c) => (c.isAll ? c.companies : [c.company]).flatMap((co) => (co?.personas || []).map((p) => ({ value: p.key, label: c.isAll ? `${co.shortName || co.name}: ${p.name}` : p.name }))) },
+  { name: 'persona', label: 'Customer persona', type: 'select', half: true, options: (_m, c) => (c.isAll ? c.companies : [c.company]).flatMap((co) => (co?.profile?.personas || []).map((p) => ({ value: p.key, label: c.isAll ? `${co.shortName || co.name}: ${p.name}` : p.name }))) },
   owner,
   { name: 'email', label: 'Email', type: 'email', half: true },
   { name: 'phone', label: 'Phone', half: true },

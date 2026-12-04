@@ -1,4 +1,7 @@
-import { Account, Contact, Lead, Deal, Subscription, Company } from '../models/index.js';
+import { Account, Contact, Lead, Deal, Subscription, Company, Activity } from '../models/index.js';
+
+const DAY = 86_400_000;
+export const DORMANT_DAYS = 90;
 
 const digits = (s) => String(s || '').replace(/[^\d]/g, '').slice(-10);
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -40,10 +43,12 @@ export async function findDuplicateLead({ firm, email, phone, _id }) {
   return Lead.findOne({ firm, _id: { $ne: _id }, status: { $nin: ['converted', 'unqualified'] }, $or: or });
 }
 
+/** Tier rules: see TIERS in seed/profiles.js. Highest rule that applies wins. */
 export function tierFor({ wonDeals, lifetimeValue, firms }) {
   if (!wonDeals) return 'prospect';
   if (lifetimeValue >= 1_000_000 || wonDeals >= 3) return 'key';
-  if (wonDeals >= 2 || firms >= 2) return 'repeat';
+  if (firms >= 2) return 'group';
+  if (wonDeals >= 2) return 'repeat';
   return 'customer';
 }
 
@@ -61,6 +66,10 @@ export async function refreshAccountStats(accountId) {
     lastPurchaseAt: dates.at(-1),
   };
   stats.tier = tierFor({ ...stats, firms: firms.length });
+  const last = await Activity.findOne({ account: accountId }).sort('-createdAt').select('createdAt').lean();
+  stats.lastTouchAt = last?.createdAt;
+  const lastContact = [last?.createdAt, stats.lastPurchaseAt].filter(Boolean).sort((a, b) => b - a)[0];
+  stats.dormant = Boolean(stats.wonDeals && (!lastContact || Date.now() - new Date(lastContact) > DORMANT_DAYS * DAY));
   const acc = await Account.findById(accountId);
   if (!acc) return null;
   acc.set(stats);
@@ -96,10 +105,23 @@ export async function relationship(accountId, companyIds) {
   return { rows, crossSell: rows.filter((r) => r.status === 'not yet' && rows.some((x) => x.wonDeals)).map((r) => r.company) };
 }
 
-/** Compute tiers for accounts that have won deals but no stats yet (older databases). */
-export async function backfillAccountStats() {
-  const ids = await Deal.distinct('account', { stage: 'won', account: { $ne: null } });
-  const missing = await Account.find({ _id: { $in: ids }, wonDeals: { $in: [0, null] } }).distinct('_id');
-  for (const id of missing) await refreshAccountStats(id);
-  return missing.length;
+/** Recompute every customer's tier and dormant flag (on start, then every few hours). */
+export async function refreshAllAccounts() {
+  const ids = await Account.find({ $or: [{ wonDeals: { $gt: 0 } }, { _id: { $in: await Deal.distinct('account', { stage: 'won' }) } }] }).distinct('_id');
+  for (const id of ids) await refreshAccountStats(id);
+  return ids.length;
+}
+
+/**
+ * One-off upgrade for databases written by an earlier build of this feature, which stored
+ * returning-customer flags as returningCustomer/matchedAccount and stats under Account.relationship.
+ */
+export async function migrateLegacyCustomerFields() {
+  const leads = await Lead.collection.updateMany(
+    { returningCustomer: { $exists: true } },
+    [{ $set: { returning: { $ifNull: ['$returning', '$returningCustomer'] }, existingAccount: { $ifNull: ['$existingAccount', '$matchedAccount'] } } }, { $unset: ['returningCustomer', 'matchedAccount'] }],
+  );
+  const accounts = await Account.collection.updateMany({ relationship: { $exists: true } }, { $unset: { relationship: '' } });
+  await Account.collection.updateMany({ tier: { $exists: false } }, { $set: { tier: 'prospect', dormant: false } });
+  return { leads: leads.modifiedCount, accounts: accounts.modifiedCount };
 }

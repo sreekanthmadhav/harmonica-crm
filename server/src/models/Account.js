@@ -31,7 +31,11 @@ const accountSchema = new mongoose.Schema(
     createdBy: { type: ObjectId, ref: 'User' },
     health: { type: String, enum: ['good', 'watch', 'at_risk'], default: 'good' },
     // Relationship stats across all group companies (kept up to date by services/customers.js)
-    tier: { type: String, enum: ['prospect', 'customer', 'repeat', 'key'], default: 'prospect', index: true },
+    // Worked out from won deals across the group by services/customers.js (see TIERS in seed/profiles.js).
+    tier: { type: String, enum: ['prospect', 'customer', 'repeat', 'group', 'key'], default: 'prospect', index: true },
+    // A customer with no recorded contact for 90 days.
+    dormant: { type: Boolean, default: false, index: true },
+    lastTouchAt: Date,
     lifetimeValue: { type: Number, default: 0 },
     wonDeals: { type: Number, default: 0 },
     firmsBought: [{ type: ObjectId, ref: 'Company' }],

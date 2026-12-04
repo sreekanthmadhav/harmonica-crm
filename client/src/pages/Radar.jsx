@@ -1,17 +1,18 @@
 import { Link } from 'react-router-dom';
-import { Radar as RadarIcon, RotateCcw, UserX, PhoneOff, CalendarX, Hourglass, Clock, BellRing, Moon, CheckCircle2, AlertTriangle, AlertOctagon, Info } from 'lucide-react';
+import { Radar as RadarIcon, RotateCcw, UserX, PhoneOff, CalendarX, Hourglass, Clock, BellRing, Moon, CheckCircle2, AlertTriangle, AlertOctagon, Info, Sparkles, MessageSquareOff, ShieldCheck } from 'lucide-react';
 import { useFetch } from '../api/hooks.js';
 import { PageHeader, PageLoader, Avatar, Badge, TierBadge } from '../components/ui.jsx';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
 import { inr, relative } from '../lib/format.js';
 
-const ICON = { returning: RotateCcw, unassigned: UserX, untouched: PhoneOff, no_followup: CalendarX, overdue_deals: Clock, stale_deals: Hourglass, renewals: BellRing, quiet_customers: Moon };
+const ICON = { returning: RotateCcw, unassigned: UserX, untouched: PhoneOff, no_followup: CalendarX, overdue_deals: Clock, stale_deals: Hourglass, renewals: BellRing, quiet_customers: Moon, stale_leads: MessageSquareOff, cross_sell: Sparkles };
 // Status colours always travel with an icon and a word, never colour alone.
 const SEVERITY = {
   critical: { label: 'Act now', icon: AlertOctagon, cls: 'bg-red-50 text-red-700 border-red-200', bar: '#b91c1c' },
   serious: { label: 'Today', icon: AlertTriangle, cls: 'bg-orange-50 text-orange-700 border-orange-200', bar: '#c2410c' },
   warning: { label: 'This week', icon: Info, cls: 'bg-amber-50 text-amber-800 border-amber-200', bar: '#b45309' },
+  info: { label: 'Opportunity', icon: Sparkles, cls: 'bg-sky-50 text-sky-700 border-sky-200', bar: '#0369a1' },
 };
 const LINK = { lead: (i) => `/leads/${i.id}`, deal: (i) => `/deals/${i.id}`, account: (i) => `/accounts/${i.id}`, subscription: (i) => (i.accountId ? `/accounts/${i.accountId}` : '/subscriptions') };
 
@@ -43,7 +44,7 @@ export default function Radar() {
     <div>
       <PageHeader kicker="Sell" title="Follow-up radar" subtitle="Everything that is slipping, in one place, so no customer is missed. Returning customers come first." />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
         {sections.map((s) => {
           const Icon = ICON[s.key] || RadarIcon;
           return (
@@ -79,6 +80,13 @@ export default function Radar() {
           );
         })}
       </div>
+
+      {data?.careRules?.length > 0 && (
+        <div className="card p-5 mt-6">
+          <div className="font-semibold text-[14px] mb-2 flex items-center gap-2"><ShieldCheck size={16} className="text-brand-600" />Our care rules, for every company</div>
+          <ol className="list-decimal pl-5 text-[13px] text-neutral-700 space-y-1">{data.careRules.map((r) => <li key={r.key}>{r.rule}</li>)}</ol>
+        </div>
+      )}
 
       {clear.length > 0 && open.length > 0 && (
         <p className="text-[12.5px] text-neutral-500 mt-4 flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-600" />All clear: {clear.map((s) => s.title.toLowerCase()).join(', ')}.</p>

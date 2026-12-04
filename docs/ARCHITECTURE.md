@@ -24,6 +24,18 @@ client/  React 18 + Vite + Tailwind  ──/api──▶  server/  Express + Mon
   the list view and dashboard work across companies.
 * Automations only fire for records of their own company.
 
+## Customer profiles, returning customers and the radar
+
+* `Company.profile` (Mixed) holds the business profile (segments, personas, journey, plans) from `seed/profiles.js`.
+  `syncCompanies()` adds missing group companies and missing profile sections at start-up without deleting anything.
+* `Lead.persona` / `Deal.persona` / `Contact.persona` store a persona `key` from the company's profile.
+* `services/customers.js` recognises returning customers when a lead is created (`routes/leads.js` beforeCreate /
+  afterCreate: flag, owner, score, 2-hour call task), and keeps account tier, lifetime value, companies bought from
+  and the dormant flag up to date on deal won/lost and every 6 hours. `relationship()` powers
+  `GET /api/accounts/:id/relationship`.
+* `GET /api/attention` (`routes/attention.js`) returns the follow-up radar for the selected company or the whole group,
+  scoped to the user's own/team records.
+
 ## Data model
 
 | Collection | What it holds | Notes |

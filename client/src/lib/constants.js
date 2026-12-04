@@ -69,17 +69,19 @@ export const ACCOUNT_TYPE_STYLE = {
   churned: 'bg-neutral-100 text-neutral-500 border-neutral-200',
 };
 
-/** Customer tier across the whole group (computed from won deals). */
+/** Customer tier across the whole group (computed from won deals; rules in server/src/seed/profiles.js TIERS). */
 export const TIER_STYLE = {
   prospect: 'bg-neutral-50 text-neutral-600 border-neutral-200',
   customer: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   repeat: 'bg-sky-50 text-sky-700 border-sky-200',
+  group: 'bg-violet-50 text-violet-700 border-violet-200',
   key: 'bg-neutral-900 text-white border-neutral-900',
 };
-export const TIER_LABEL = { prospect: 'Prospect', customer: 'Customer', repeat: 'Repeat customer', key: 'Key account' };
+export const TIER_LABEL = { prospect: 'Prospect', customer: 'New customer', repeat: 'Repeat customer', group: 'Group customer', key: 'Key account' };
 export const TIER_HINT = {
-  prospect: 'Has not bought yet',
-  customer: 'Bought once',
-  repeat: 'Bought twice, or from two companies in the group',
-  key: 'Bought three times, or ₹10 lakh or more in total',
+  prospect: 'No won deal yet',
+  customer: 'One won deal',
+  repeat: 'Two or more won deals with one company',
+  group: 'Has bought from two or more companies in the group',
+  key: 'Three or more won deals, or ₹10 lakh or more in total',
 };

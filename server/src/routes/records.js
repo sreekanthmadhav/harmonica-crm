@@ -86,7 +86,7 @@ accounts.get(
   authorize('accounts', 'read'),
   asyncHandler(async (req, res) => {
     const acc = await Account.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)) })
-      .select('name tier lifetimeValue wonDeals firstPurchaseAt lastPurchaseAt firmsBought');
+      .select('name tier dormant lastTouchAt lifetimeValue wonDeals firstPurchaseAt lastPurchaseAt firmsBought');
     if (!acc) throw notFound('Account not found');
     res.json({ account: acc, ...(await relationship(acc._id, req.companyIds)) });
   }),

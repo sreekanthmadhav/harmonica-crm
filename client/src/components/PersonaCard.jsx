@@ -16,7 +16,7 @@ function List({ title, items }) {
 export default function PersonaCard({ company, personaKey }) {
   const [open, setOpen] = useState(false);
   if (!company) return null;
-  const p = company.personas?.find((x) => x.key === personaKey);
+  const p = company.profile?.personas?.find((x) => x.key === personaKey);
   const questions = company.profile?.qualification || [];
   if (!p && !questions.length) return null;
   return (
@@ -32,8 +32,10 @@ export default function PersonaCard({ company, personaKey }) {
           </div>
           {p.description && <p className="text-[13px] text-neutral-700 mt-2.5">{p.description}</p>}
           {p.offer && <div className="mt-3 rounded-lg bg-red-50 border border-red-100 px-3 py-2 text-[13px]"><span className="font-semibold text-brand-700">Lead with: </span>{p.offer}</div>}
+          {p.firstStep && <div className="mt-2 text-[13px]"><span className="font-semibold">First step: </span>{p.firstStep}</div>}
           <List title="What hurts" items={p.pains} />
           <List title="Buying triggers" items={p.triggers} />
+          <List title="Expect these objections" items={p.objections} />
           {p.channels?.length > 0 && <div className="flex flex-wrap gap-1.5 mt-3">{p.channels.map((c) => <Badge key={c}>{c}</Badge>)}</div>}
         </>
       ) : (

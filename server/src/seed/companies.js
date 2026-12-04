@@ -1,4 +1,4 @@
-import { PROFILES, personasFor } from './profiles.js';
+import { PROFILES, fillProfile, profileKeyFor } from './profiles.js';
 /**
  * The group's companies and their catalogues, taken from their websites (Dec 2026).
  * `price: 0` means the website lists no price ("price on request"): fill it in from the Products page.
@@ -122,7 +122,7 @@ export const COMPANIES = [
 export async function createCompanies({ Company, Product }, { demoPrices = false, skipProductsFor = [] } = {}) {
   const out = {};
   for (const { key, products, ...data } of COMPANIES) {
-    const company = await Company.create({ ...data, profile: PROFILES[key]?.profile, personas: personasFor(key) });
+    const company = await Company.create({ ...data, profile: PROFILES[key] || {} });
     out[key] = company;
     if (skipProductsFor.includes(key)) continue;
     await Product.insertMany(
@@ -135,4 +135,40 @@ export async function createCompanies({ Company, Product }, { demoPrices = false
     );
   }
   return out;
+}
+
+const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const FILL = ['shortName', 'domain', 'website', 'tagline', 'description', 'brandColor', 'pipeline', 'useCases', 'sortOrder'];
+
+/**
+ * Start-up sync that never deletes anything: adds any group company that is missing (with its
+ * product and service list), fills in fields an existing company does not have yet, and fills
+ * profile sections that are missing (see fillProfile). Companies match by name (ignoring spaces
+ * and case) or domain.
+ */
+export async function syncCompanies({ Company, Product }) {
+  const existing = await Company.find().lean();
+  const created = [];
+  const updated = [];
+  for (const { key, products, ...data } of COMPANIES) {
+    const match = existing.find((c) => norm(c.name) === norm(data.name) || (c.domain && c.domain === data.domain));
+    if (!match) {
+      const company = await Company.create({ ...data, profile: PROFILES[key] || {} });
+      await Product.insertMany(products.map(({ demoPrice, ...p }) => ({ ...p, billingCycle: p.billingCycle || 'one_time', firm: company._id })));
+      created.push(company.name);
+      continue;
+    }
+    const set = {};
+    for (const k of FILL) if (match[k] === undefined || match[k] === '' || (Array.isArray(match[k]) && !match[k].length)) set[k] = data[k];
+    const profile = fillProfile(match.profile, profileKeyFor(match) || key);
+    if (profile) set.profile = profile;
+    if (Object.keys(set).length) {
+      await Company.updateOne({ _id: match._id }, { $set: set });
+      updated.push(data.name);
+    }
+    if (!(await Product.countDocuments({ firm: match._id }))) {
+      await Product.insertMany(products.map(({ demoPrice, ...p }) => ({ ...p, billingCycle: p.billingCycle || 'one_time', firm: match._id })));
+    }
+  }
+  return { created, updated };
 }

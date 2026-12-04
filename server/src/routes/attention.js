@@ -3,6 +3,7 @@ import { Lead, Deal, Account, Activity, Subscription } from '../models/index.js'
 import { scopeFilter } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { can, ROLES } from '../config/roles.js';
+import { CARE_RULES } from '../seed/profiles.js';
 
 /**
  * Follow-up radar: everything that is slipping, in one place, so no customer is missed.
@@ -20,12 +21,14 @@ const dealOut = (d, why) => ({ kind: 'deal', id: d._id, title: d.name, subtitle:
 
 const waited = (ms) => (ms < 2 * DAY ? `${Math.round(ms / 3600_000)} hours` : `${Math.round(ms / DAY)} days`);
 
+/** Thresholds behind the group's care rules (CARE_RULES in seed/profiles.js). */
 export const RULES = {
-  unassignedLeadHours: 4,
+  unassignedLeadHours: 1,
   firstContactHours: 24,
+  staleLeadDays: 14,
   staleDealDays: 21,
   quietCustomerDays: 60,
-  renewalWindowDays: 30,
+  renewalWindowDays: 60,
 };
 
 export async function buildRadar(req) {
@@ -49,6 +52,10 @@ export async function buildRadar(req) {
     add('returning', 'Returning customers waiting', 'Existing customers who enquired again. Call within 2 hours.', 'critical', returning.map((l) => leadOut(l, l.matchReason || 'Known customer')));
     add('unassigned', 'Leads with no owner', `Assign within ${RULES.unassignedLeadHours} hours of arrival.`, 'serious', unassigned.map((l) => leadOut(l, 'No owner')));
     add('untouched', 'New leads not contacted', `First contact is due within ${RULES.firstContactHours} hours.`, 'serious', untouched.map((l) => ({ ...leadOut(l, `Waiting ${waited(now - new Date(l.createdAt))}`), at: l.createdAt })));
+    const old = await Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, createdAt: { $lt: new Date(now - RULES.staleLeadDays * DAY) } }).populate(pop).lean();
+    const touched = new Set((await Activity.distinct('lead', { lead: { $in: old.map((l) => l._id) }, createdAt: { $gte: new Date(now - RULES.staleLeadDays * DAY) } })).map(String));
+    const stale = old.filter((l) => !touched.has(String(l._id)));
+    add('stale_leads', 'Leads with no contact for 14 days', 'Move each one forward, put it in nurture, or close it with a reason.', 'warning', stale.map((l) => leadOut(l, 'No contact logged in 14 days')));
     add('no_followup', 'Leads with no or overdue next step', 'Every active lead needs a dated next follow-up.', 'warning', noFollow.map((l) => leadOut(l, l.nextFollowUpAt ? 'Follow-up overdue' : 'No follow-up date')));
   }
 
@@ -73,21 +80,29 @@ export async function buildRadar(req) {
 
   if (can(role, 'accounts', 'read')) {
     // Customers (anyone who has bought) with no activity logged in the window.
-    const customers = await Account.find({ ...scope, wonDeals: { $gt: 0 }, type: { $ne: 'churned' }, firmsBought: { $in: req.companyIds.map(String) } }).populate({ path: 'owner', select: 'name' }).select('name tier lifetimeValue owner lastPurchaseAt firmsBought').lean();
+    const customers = await Account.find({ ...scope, wonDeals: { $gt: 0 }, type: { $ne: 'churned' }, firmsBought: { $in: req.companyIds.map(String) } }).populate({ path: 'owner', select: 'name' }).select('name tier lifetimeValue owner lastPurchaseAt lastTouchAt dormant firmsBought').lean();
     const firmIds = req.company ? [String(req.company._id)] : req.companyIds.map(String);
     const relevant = customers.filter((a) => (a.firmsBought || []).some((f) => firmIds.includes(String(f))));
     const since = new Date(now - RULES.quietCustomerDays * DAY);
     const recent = new Set((await Activity.distinct('account', { account: { $in: relevant.map((a) => a._id) }, createdAt: { $gte: since } })).map(String));
     const quiet = relevant.filter((a) => !recent.has(String(a._id)));
-    const tierRank = { key: 0, repeat: 1, customer: 2, prospect: 3 };
+    const tierRank = { key: 0, group: 1, repeat: 2, customer: 3, prospect: 4 };
     quiet.sort((a, b) => tierRank[a.tier] - tierRank[b.tier] || b.lifetimeValue - a.lifetimeValue);
     add('quiet_customers', 'Customers gone quiet', `No call, mail or visit logged in ${RULES.quietCustomerDays} days. Key accounts first.`, 'warning', quiet.map((a) => ({
-      kind: 'account', id: a._id, title: a.name, subtitle: `${a.tier} customer`, owner: a.owner, value: a.lifetimeValue, at: a.lastPurchaseAt, tier: a.tier, why: 'No recent touch',
+      kind: 'account', id: a._id, title: a.name, subtitle: a.dormant ? 'Dormant: no contact for 90 days' : 'No contact for 60 days', owner: a.owner, value: a.lifetimeValue, at: a.lastTouchAt || a.lastPurchaseAt, tier: a.tier, why: 'Call, visit or send an update',
     })));
+    // All-companies view: customers who buy from only one company in the group.
+    if (!req.company && req.companyIds.length > 1) {
+      const single = relevant.filter((a) => (a.firmsBought || []).length === 1 && a.tier !== 'prospect');
+      single.sort((a, b) => tierRank[a.tier] - tierRank[b.tier] || b.lifetimeValue - a.lifetimeValue);
+      add('cross_sell', 'Cross-sell chances', 'Customers of one company who may need another. Introduce through the same owner.', 'info', single.map((a) => ({
+        kind: 'account', id: a._id, title: a.name, subtitle: 'Buys from one company only', owner: a.owner, value: a.lifetimeValue, tier: a.tier, why: 'See the relationship panel for ideas',
+      })));
+    }
   }
 
-  const total = sections.reduce((n, s) => n + s.count, 0);
-  return { total, rules: RULES, sections };
+  const total = sections.filter((s) => s.severity !== 'info').reduce((n, s) => n + s.count, 0);
+  return { total, rules: RULES, careRules: CARE_RULES, sections };
 }
 
 router.get('/', asyncHandler(async (req, res) => res.json(await buildRadar(req))));

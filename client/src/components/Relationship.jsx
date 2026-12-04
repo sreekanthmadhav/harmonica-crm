@@ -1,4 +1,4 @@
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus, Sparkles, Moon } from 'lucide-react';
 import { useFetch } from '../api/hooks.js';
 import { Section, TierBadge, Badge } from './ui.jsx';
 import { CompanyMark } from './CompanySwitcher.jsx';
@@ -19,7 +19,7 @@ export default function Relationship({ accountId, onCrossSell, canCreateDeal }) 
   if (!data) return null;
   const { account: a, rows, crossSell } = data;
   return (
-    <Section title="Relationship with the group" action={<TierBadge tier={a.tier} />} bodyClass="p-0">
+    <Section title="Relationship with the group" action={<span className="flex items-center gap-1.5">{a.dormant && <Badge className="bg-amber-50 text-amber-800 border-amber-200" title="No recorded contact for 90 days"><Moon size={11} />Dormant</Badge>}<TierBadge tier={a.tier} /></span>} bodyClass="p-0">
       <div className="grid grid-cols-3 divide-x divide-neutral-100 border-b border-neutral-100">
         {[['Lifetime value', inr(a.lifetimeValue || 0, { compact: true })], ['Deals won', a.wonDeals || 0], ['Customer since', a.firstPurchaseAt ? date(a.firstPurchaseAt) : '—']].map(([l, v]) => (
           <div key={l} className="px-4 py-3"><div className="text-[11.5px] text-neutral-500">{l}</div><div className="font-semibold tabular-nums">{v}</div></div>

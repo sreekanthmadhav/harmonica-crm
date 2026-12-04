@@ -7,11 +7,18 @@ import { notFound } from '../utils/httpError.js';
 
 const router = Router();
 
-const FIELDS = ['name', 'shortName', 'domain', 'website', 'tagline', 'description', 'brandColor', 'logoUrl', 'email', 'phone', 'gstin', 'currency', 'pipeline', 'useCases', 'sortOrder', 'active', 'profile', 'personas'];
+const FIELDS = ['name', 'shortName', 'domain', 'website', 'tagline', 'description', 'brandColor', 'logoUrl', 'email', 'phone', 'gstin', 'currency', 'pipeline', 'useCases', 'sortOrder', 'active', 'profile'];
 const pick = (body) => {
   const out = Object.fromEntries(FIELDS.filter((k) => k in body).map((k) => [k, body[k]]));
   if (out.pipeline) out.pipeline = out.pipeline.filter((s) => s.label).map((s) => ({ ...s, key: s.key || slugKey(s.label) }));
-  if (out.personas) out.personas = out.personas.filter((p) => p.name).map((p) => ({ ...p, key: p.key || slugKey(p.name) }));
+  if (out.profile && typeof out.profile === 'object') {
+    const personas = Array.isArray(out.profile.personas) ? out.profile.personas : [];
+    const seen = new Set();
+    out.profile = {
+      ...out.profile,
+      personas: personas.filter((p) => p?.name).map((p) => ({ audience: 'buyer', ...p, key: p.key || slugKey(p.name) })).filter((p) => !seen.has(p.key) && seen.add(p.key)),
+    };
+  }
   if (out.domain) out.domain = out.domain.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
   return out;
 };

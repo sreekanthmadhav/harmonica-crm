@@ -162,16 +162,16 @@ async function seedOtherCompanies({ CO, U, A, C }) {
   const plan = [
     ['kabani', 'bdm', [
       ['Sahya Hospital: patient-monitor PCB redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['PCB design', 'MedTech'], 'medtech_innovator'],
-      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping'], 'msme_owner'],
+      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping'], 'msme_product_owner'],
       ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot builds'], 'rnd_lead'],
-      ['Malabar Cold Chain: custom door-sensor design', 'Malabar Cold Chain Pvt Ltd', 'won', [['KT-SVC-DESIGN', 1]], ['Product design', 'IoT'], 'msme_owner'],
+      ['Malabar Cold Chain: custom door-sensor design', 'Malabar Cold Chain Pvt Ltd', 'won', [['KT-SVC-DESIGN', 1]], ['Product design', 'IoT'], 'msme_product_owner'],
     ]],
     ['oneiq', 'sales3', [
       ['Nila Mills: attendance & payroll (MSME)', 'Nila Spinning Mills', 'demo_done', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Payroll'], 'msme_owner'],
-      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance'], 'ops_manager'],
+      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance'], 'multi_site_manager'],
     ]],
     ['eventribe', 'bdm2', [
-      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'won', [['ET-SETUP', 1]], ['Workshops'], 'training_provider'],
+      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'won', [['ET-SETUP', 1]], ['Workshops'], 'trainer'],
       ['Silver Sands: wellness retreat tickets', 'Silver Sands Resort', 'first_event', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Retreats', 'Paid ticketing'], 'retreat_organiser'],
     ]],
   ];
@@ -185,10 +185,10 @@ async function seedOtherCompanies({ CO, U, A, C }) {
     }
   }
   const leads = [
-    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website', 'hw_founder'],
+    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website', 'hardware_founder'],
     ['kabani', 'bdm', 'Ann', 'R&D Head', 'MediSense Devices', 'Hospitals & healthcare', ['MedTech', 'PCB design'], 'referral', 'medtech_innovator'],
     ['oneiq', 'sales3', 'Suresh', 'HR Manager', 'Kochi Garments', 'Manufacturing', ['Attendance', 'Payroll'], 'website', 'hr_admin'],
-    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin', 'startup_founder'],
+    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin', 'startup_ops'],
     ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Other', ['Meetups', 'Free events'], 'instagram', 'community_organiser'],
     ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Other', ['Classes', 'Paid ticketing'], 'whatsapp', 'workshop_host'],
   ];

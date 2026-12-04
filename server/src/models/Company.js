@@ -17,44 +17,15 @@ const stageSchema = new mongoose.Schema(
   { _id: false },
 );
 
-/** A customer persona: who buys, why, and how to reach them. */
-const personaSchema = new mongoose.Schema(
-  {
-    key: { type: String, required: true, trim: true },
-    name: { type: String, required: true, trim: true },
-    // buyer: pays us. partner: refers or resells. user: uses the product but is not the buyer (e.g. event attendees).
-    audience: { type: String, enum: ['buyer', 'partner', 'user'], default: 'buyer' },
-    segment: String,
-    role: String,
-    description: String,
-    pains: [String],
-    goals: [String],
-    triggers: [String],
-    channels: [String],
-    offer: String,
-  },
-  { _id: false },
-);
-
-const profileSchema = new mongoose.Schema(
-  {
-    summary: String,
-    idealCustomer: String,
-    segments: [String],
-    valueProps: [String],
-    salesMotion: String,
-    salesCycle: String,
-    retention: String,
-    keyMetrics: [String],
-    qualification: [String], // questions a BDM asks to qualify a lead
-    salesTodos: [String],
-    marketingTodos: [String],
-    productTodos: [String],
-    crossSell: [String], // which group companies to introduce, and when
-  },
-  { _id: false },
-);
-
+/**
+ * `profile` holds the business and customer profile (see seed/profiles.js for the full shape):
+ *   summary, businessModel, howTheyBuy, idealCustomer, valueProps, salesMotion, salesCycle, qualification,
+ *   segments [{ name, description }], personas [{ key, name, audience, segment, role, goals, pains, triggers,
+ *   channels, objections, offer, firstStep }], journey, returningCustomers { definition, treatment },
+ *   crossSell, marketing, sales, product, kpis, websiteFixes, twoSided, openDecision, version.
+ * Persona `key`s are stored on leads, deals and contacts: rename a persona freely, keep its key.
+ * Stored as Mixed so the profile can grow without migrations; the companies route validates personas.
+ */
 const companySchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, unique: true },
@@ -72,8 +43,7 @@ const companySchema = new mongoose.Schema(
     // Open stages in order; 'won' and 'lost' are always added at the end.
     pipeline: { type: [stageSchema], default: () => DEAL_STAGES.filter((s) => !['won', 'lost'].includes(s.key)) },
     useCases: { type: [String], default: () => [...USE_CASES] },
-    profile: { type: profileSchema, default: () => ({}) },
-    personas: [personaSchema],
+    profile: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     sortOrder: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
   },
