@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { Lead, Deal, Activity, Subscription, Campaign, User, Message } from '../models/index.js';
+import { Lead, Deal, Activity, Subscription, Campaign, User, Message, Company } from '../models/index.js';
+import { stagesOf } from '../models/Company.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { DEAL_STAGES, OPEN_STAGES } from '../config/pipeline.js';
 
 const router = Router();
 
@@ -12,7 +12,8 @@ router.get(
   '/',
   authorize('dashboard', 'read'),
   asyncHandler(async (req, res) => {
-    const scope = await scopeFilter(req.user);
+    const scope = { ...(await scopeFilter(req.user)), ...req.companyFilter };
+    const OPEN = { $nin: ['won', 'lost'] };
     const owner = req.query.owner === 'me' ? { owner: req.user._id } : {};
     const f = { ...scope, ...owner };
     const monthStart = startOfMonth();
@@ -42,8 +43,8 @@ router.get(
       closedThisQuarter,
     ] = await Promise.all([
       Deal.aggregate([
-        { $match: { ...f, stage: { $in: OPEN_STAGES } } },
-        { $group: { _id: '$stage', count: { $sum: 1 }, value: { $sum: '$firstYearValue' }, mrr: { $sum: '$mrr' }, weighted: { $sum: { $multiply: ['$firstYearValue', { $divide: ['$probability', 100] }] } } } },
+        { $match: { ...f, stage: OPEN } },
+        { $group: { _id: req.company ? '$stage' : '$firm', count: { $sum: 1 }, value: { $sum: '$firstYearValue' }, mrr: { $sum: '$mrr' }, weighted: { $sum: { $multiply: ['$firstYearValue', { $divide: ['$probability', 100] }] } } } },
       ]),
       Deal.aggregate([{ $match: { ...f, stage: 'won', wonAt: { $gte: monthStart } } }, { $group: { _id: null, count: { $sum: 1 }, value: { $sum: '$firstYearValue' }, mrr: { $sum: '$mrr' } } }]),
       Deal.aggregate([{ $match: { ...f, stage: 'won', wonAt: { $gte: lastMonthStart, $lt: monthStart } } }, { $group: { _id: null, count: { $sum: 1 }, value: { $sum: '$firstYearValue' } } }]),
@@ -57,7 +58,7 @@ router.get(
       ]),
       Subscription.aggregate([{ $match: { ...f, status: { $in: ['active', 'trial', 'past_due'] } } }, { $group: { _id: '$status', mrr: { $sum: '$mrr' }, devices: { $sum: '$devices' }, count: { $sum: 1 } } }]),
       Subscription.find({ ...f, status: { $ne: 'cancelled' }, renewalDate: { $lte: in60 } }).sort('renewalDate').limit(8).populate('account', 'name'),
-      Activity.find({ owner: req.user._id, done: false, dueAt: { $lte: endToday } }).sort('dueAt').limit(10).populate('deal', 'name').populate('lead', 'firstName lastName company').populate('account', 'name'),
+      Activity.find({ owner: req.user._id, ...req.companyFilter, done: false, dueAt: { $lte: endToday } }).sort('dueAt').limit(10).populate('deal', 'name').populate('lead', 'firstName lastName company').populate('account', 'name'),
       Activity.countDocuments({ ...f, done: false, dueAt: { $lt: new Date() } }),
       Deal.aggregate([
         { $match: { ...scope, stage: 'won', wonAt: { $gte: startOfMonth(new Date(), -2) } } },
@@ -65,8 +66,8 @@ router.get(
         { $sort: { value: -1 } },
         { $limit: 6 },
       ]),
-      Campaign.find({ status: { $in: ['running', 'completed', 'scheduled'] } }).sort('-startDate').limit(5).select('name channel status metrics budget spend'),
-      Message.aggregate([{ $match: { createdAt: { $gte: startOfMonth(new Date(), -1) } } }, { $group: { _id: { channel: '$channel', status: '$status' }, count: { $sum: 1 } } }]),
+      Campaign.find({ ...req.companyFilter, status: { $in: ['running', 'completed', 'scheduled'] } }).sort('-startDate').limit(5).select('name channel status metrics budget spend'),
+      Message.aggregate([{ $match: { ...req.companyFilter, createdAt: { $gte: startOfMonth(new Date(), -1) } } }, { $group: { _id: { channel: '$channel', status: '$status' }, count: { $sum: 1 } } }]),
       Deal.aggregate([
         { $match: { ...f, stage: { $nin: ['lost'] } } },
         { $lookup: { from: 'accounts', localField: 'account', foreignField: '_id', as: 'acc' } },
@@ -81,10 +82,18 @@ router.get(
     ]);
 
     const users = await User.find({ _id: { $in: leaderboard.map((l) => l._id) } }).select('name avatarColor title');
-    const byStage = Object.fromEntries(pipelineByStage.map((s) => [s._id, s]));
-    const pipeline = DEAL_STAGES.filter((s) => OPEN_STAGES.includes(s.key)).map((s) => ({
+    const byStage = Object.fromEntries(pipelineByStage.map((s) => [String(s._id), s]));
+    let groups;
+    if (req.company) {
+      groups = stagesOf(req.company).filter((s) => !['won', 'lost'].includes(s.key)).map((s) => ({ key: s.key, label: s.label }));
+    } else {
+      const companies = await Company.find({ _id: { $in: req.companyIds } }).sort('sortOrder name');
+      groups = companies.map((c) => ({ key: String(c._id), label: c.shortName || c.name, color: c.brandColor }));
+    }
+    const pipeline = groups.map((s) => ({
       stage: s.key,
       label: s.label,
+      color: s.color,
       count: byStage[s.key]?.count || 0,
       value: Math.round(byStage[s.key]?.value || 0),
       weighted: Math.round(byStage[s.key]?.weighted || 0),
@@ -102,6 +111,7 @@ router.get(
     const converted = leadStatus.find((s) => s._id === 'converted')?.count || 0;
 
     res.json({
+      groupedBy: req.company ? 'stage' : 'company',
       kpis: {
         openPipeline: pipeline.reduce((a, s) => a + s.value, 0),
         weightedPipeline: pipeline.reduce((a, s) => a + s.weighted, 0),

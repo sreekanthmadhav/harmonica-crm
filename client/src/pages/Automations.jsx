@@ -3,6 +3,8 @@ import { Plus, Zap, Mail, MessageCircle, CheckSquare, Clock, Trash2, Pencil, Pow
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany, stagesFor } from '../context/CompanyContext.jsx';
+import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { Badge, Drawer, Empty, Field, PageHeader, PageLoader } from '../components/ui.jsx';
 import { titleCase, num } from '../lib/format.js';
@@ -32,13 +34,16 @@ function delayLabel(m) {
 
 function Editor({ value, onClose, onSaved }) {
   const { meta } = useAuth();
+  const co = useCompany();
   const toast = useToast();
-  const [a, setA] = useState(value);
+  const [a, setA] = useState({ ...value, firm: value.firm?._id || value.firm || (co.isAll ? '' : co.current) });
+  const firmDoc = co.byId(a.firm);
+  const options = { ...meta, dealStages: stagesFor(firmDoc, meta), useCasesList: firmDoc?.useCases };
   const kind = a.trigger.event.split('.')[0];
   const setStep = (i, patch) => setA((s) => ({ ...s, steps: s.steps.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const save = async () => {
     try {
-      const body = { name: a.name, description: a.description, active: a.active, stopOnReply: a.stopOnReply, trigger: a.trigger, steps: a.steps };
+      const body = { firm: a.firm || undefined, name: a.name, description: a.description, active: a.active, stopOnReply: a.stopOnReply, trigger: a.trigger, steps: a.steps };
       if (a._id) await api.patch(`/automations/${a._id}`, body);
       else await api.post('/automations', body);
       toast('Automation saved');
@@ -49,8 +54,9 @@ function Editor({ value, onClose, onSaved }) {
     }
   };
   return (
-    <Drawer open onClose={onClose} title={a._id ? 'Edit automation' : 'New automation'} width="max-w-2xl" footer={<><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={save} disabled={!a.name || !a.steps.length}>Save</button></>}>
+    <Drawer open onClose={onClose} title={a._id ? 'Edit automation' : 'New automation'} width="max-w-2xl" footer={<><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={save} disabled={!a.name || !a.steps.length || !a.firm}>Save</button></>}>
       <div className="space-y-4">
+        {co.isAll && !a._id && <Field label="Company"><select className="input" value={a.firm} onChange={(e) => setA({ ...a, firm: e.target.value })}><option value="">Pick a company…</option>{co.companies.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}</select></Field>}
         <Field label="Name"><input className="input" value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} /></Field>
         <Field label="Description"><input className="input" value={a.description || ''} onChange={(e) => setA({ ...a, description: e.target.value })} /></Field>
         <div className="rounded-xl border-2 border-dashed border-neutral-200 p-4">
@@ -63,7 +69,7 @@ function Editor({ value, onClose, onSaved }) {
               <Field key={f} label={`and ${titleCase(f)} is`}>
                 <select className="input" value={a.trigger.conditions?.[f] || ''} onChange={(e) => setA({ ...a, trigger: { ...a.trigger, conditions: { ...a.trigger.conditions, [f]: e.target.value || undefined } } })}>
                   <option value="">any</option>
-                  {(opt ? meta[opt] : ['monthly', 'quarterly', 'yearly']).map((o) => { const v = o.key || o; return <option key={v} value={v}>{o.label || titleCase(v)}</option>; })}
+                  {(opt ? options[opt] : ['monthly', 'quarterly', 'yearly']).map((o) => { const v = o.key || o; return <option key={v} value={v}>{o.label || titleCase(v)}</option>; })}
                 </select>
               </Field>
             ))}
@@ -118,7 +124,7 @@ export default function Automations() {
             <div key={a._id} className={`card p-5 ${a.active ? '' : 'opacity-60'}`}>
               <div className="flex flex-wrap items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2"><span className="font-semibold">{a.name}</span>{a.active ? <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge> : <Badge>Paused</Badge>}</div>
+                  <div className="flex items-center gap-2"><span className="font-semibold">{a.name}</span><CompanyTag company={a.firm} />{a.active ? <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge> : <Badge>Paused</Badge>}</div>
                   {a.description && <div className="text-[13px] text-neutral-500 mt-0.5">{a.description}</div>}
                 </div>
                 <div className="flex gap-4 text-center text-[12px] text-neutral-500">

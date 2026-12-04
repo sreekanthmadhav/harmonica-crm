@@ -11,6 +11,7 @@ export default function Contacts() {
       kicker="Sell"
       subtitle="Decision makers, engineers and champions at your accounts"
       endpoint="/contacts"
+      companyColumn={false}
       resource="contacts"
       createLabel="New contact"
       fields={contactFields}

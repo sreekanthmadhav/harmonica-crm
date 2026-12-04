@@ -10,7 +10,7 @@ import { publish } from '../integrations/index.js';
 const router = Router();
 
 function audienceFilter(campaign) {
-  const f = { status: { $ne: 'unqualified' } };
+  const f = { firm: campaign.firm, status: { $nin: ['unqualified', 'converted'] } };
   const a = campaign.audience || {};
   if (a.industries?.length) f.industry = { $in: a.industries };
   if (a.leadStatuses?.length) f.status = { $in: a.leadStatuses };
@@ -22,7 +22,7 @@ router.get(
   '/:id/audience',
   authorize('campaigns', 'read'),
   asyncHandler(async (req, res) => {
-    const campaign = await Campaign.findById(req.params.id);
+    const campaign = await Campaign.findOne({ _id: req.params.id, ...req.companyFilter });
     if (!campaign) throw notFound('Campaign');
     const count = await Lead.countDocuments(audienceFilter(campaign));
     res.json({ count });
@@ -37,7 +37,7 @@ router.post(
   '/:id/launch',
   authorize('campaigns', 'update'),
   asyncHandler(async (req, res) => {
-    const campaign = await Campaign.findById(req.params.id);
+    const campaign = await Campaign.findOne({ _id: req.params.id, ...req.companyFilter });
     if (!campaign) throw notFound('Campaign');
     if (!campaign.content?.body) throw badRequest('Add the message content before launching');
     if (['running', 'completed'].includes(campaign.status)) throw badRequest(`Campaign is already ${campaign.status}`);
@@ -63,6 +63,7 @@ router.post(
       }
       const data = { contact: { firstName: lead.firstName, name: lead.name }, company: lead.company, lead: lead.toObject({ virtuals: true }) };
       await Message.create({
+        firm: campaign.firm,
         channel: campaign.channel,
         to,
         subject: renderTemplate(campaign.content.subject, data),

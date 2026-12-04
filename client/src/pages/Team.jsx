@@ -7,6 +7,7 @@ import { Avatar, Badge, PageHeader, PageLoader, Tabs } from '../components/ui.js
 import { userFields } from '../lib/schemas.js';
 import { ROLE_STYLE } from '../lib/constants.js';
 import { inr, relative, titleCase } from '../lib/format.js';
+import { CompanyTag } from '../components/CompanySwitcher.jsx';
 
 const ACTIONS = ['read', 'create', 'update', 'delete', 'convert', 'export', 'manage'];
 
@@ -70,6 +71,7 @@ export default function Team() {
                 <span className="text-neutral-500">Monthly target</span><span className="text-right">{u.targets?.monthlyRevenue ? inr(u.targets.monthlyRevenue, { compact: true }) : '—'}</span>
                 <span className="text-neutral-500">Last sign-in</span><span className="text-right">{u.lastLoginAt ? relative(u.lastLoginAt) : 'never'}</span>
               </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 pt-3 border-t border-neutral-100">{['director', 'admin'].includes(u.role) || !u.companies?.length ? <span className="text-[12px] text-neutral-500">All companies</span> : u.companies.map((c) => <CompanyTag key={c._id} company={c} />)}</div>
               {!u.active && <div className="mt-3 text-[12px] text-brand-700 flex items-center gap-1"><Check size={12} /> Disabled</div>}
             </button>
           ))}
@@ -77,7 +79,7 @@ export default function Team() {
       )}
       <RecordDrawer open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?._id ? `Edit ${editing.name}` : 'Add user'} endpoint="/users" fields={userFields} record={editing?._id ? editing : null}
         defaults={{ role: 'sales', active: true, avatarColor: '#2563eb' }} onSaved={reload}
-        transform={(b) => { if (!b.password) delete b.password; if (!b.manager) b.manager = null; return b; }} />
+        transform={(b) => { if (!b.password) delete b.password; if (!b.manager) b.manager = null; b.companies = (b.companies || []).map((c) => c?._id || c); return b; }} />
     </div>
   );
 }

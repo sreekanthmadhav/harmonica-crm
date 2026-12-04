@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, Users2, Building2, Contact2, KanbanSquare, CheckSquare, Repeat, Package, Megaphone,
-  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound,
+  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase,
 } from 'lucide-react';
+import CompanySwitcher from './CompanySwitcher.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
+import { PageLoader } from './ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Logo, PhaseWaves } from './Brand.jsx';
 import { Avatar, Badge } from './ui.jsx';
@@ -25,9 +28,10 @@ const NAV = [
     { to: '/campaigns', label: 'Campaigns', icon: Megaphone, res: 'campaigns' },
     { to: '/automations', label: 'Automations', icon: Workflow, res: 'automations' },
     { to: '/messages', label: 'Outbox', icon: Send, res: 'messages' },
-    { to: '/products', label: 'Products & plans', icon: Package, res: 'products' },
+    { to: '/products', label: 'Products & services', icon: Package, res: 'products' },
   ] },
   { group: 'Admin', items: [
+    { to: '/companies', label: 'Companies', icon: Briefcase, res: 'companies', action: 'update' },
     { to: '/team', label: 'Team & roles', icon: ShieldCheck, res: 'users' },
     { to: '/integrations', label: 'Integrations', icon: Plug, res: 'integrations' },
   ] },
@@ -86,16 +90,18 @@ function GlobalSearch() {
 
 export default function Layout() {
   const { user, session, can, logout } = useAuth();
+  const { current, loaded, company } = useCompany();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menu, setMenu] = useState(false);
 
   const sidebar = (
     <aside className="flex flex-col h-full bg-ink text-neutral-300 w-[240px]">
       <div className="px-5 pt-5 pb-4"><Logo light /></div>
+      {company && <div className="mx-5 -mt-1 mb-3 text-[11px] text-neutral-400 flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: company.brandColor }} />Working in <span className="text-white font-medium">{company.shortName || company.name}</span></div>}
       <PhaseWaves className="h-3 mx-5 opacity-80" />
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => can(i.res, 'read'));
+          const items = g.items.filter((i) => can(i.res, i.action || 'read'));
           if (!items.length) return null;
           return (
             <div key={g.group}>
@@ -135,6 +141,7 @@ export default function Layout() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 shrink-0 bg-white border-b border-neutral-200 flex items-center gap-3 px-4 lg:px-6">
           <button className="lg:hidden p-1.5 -ml-1.5" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
+          <CompanySwitcher />
           <GlobalSearch />
           <div className="ml-auto relative">
             <button onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-neutral-100">
@@ -155,7 +162,7 @@ export default function Layout() {
           </div>
         </header>
         <main className="flex-1 overflow-y-auto scrollbar-thin">
-          <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-6"><Outlet /></div>
+          <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-6">{loaded ? <Outlet key={current} /> : <PageLoader />}</div>
         </main>
       </div>
     </div>

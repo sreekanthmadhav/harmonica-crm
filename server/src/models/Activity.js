@@ -4,6 +4,7 @@ import { ObjectId, ownerField, baseOptions } from './common.js';
 
 const activitySchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     type: { type: String, enum: ACTIVITY_TYPES, default: 'task' },
     subject: { type: String, required: true },
     notes: String,

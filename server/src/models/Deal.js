@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { DEAL_STAGES, DEAL_STAGE_KEYS, BILLING_CYCLES } from '../config/pipeline.js';
+import { BILLING_CYCLES } from '../config/pipeline.js';
+import Company, { stagesOf } from './Company.js';
 import { ObjectId, ownerField, baseOptions } from './common.js';
 
 const lineItemSchema = new mongoose.Schema({
@@ -16,11 +17,12 @@ const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
 
 const dealSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     name: { type: String, required: true, trim: true },
     account: { type: ObjectId, ref: 'Account', index: true },
     contact: { type: ObjectId, ref: 'Contact' },
     lead: { type: ObjectId, ref: 'Lead' },
-    stage: { type: String, enum: DEAL_STAGE_KEYS, default: 'discovery', index: true },
+    stage: { type: String, index: true },
     probability: { type: Number, min: 0, max: 100 },
     expectedCloseDate: Date,
     items: [lineItemSchema],
@@ -64,9 +66,13 @@ dealSchema.methods.recalculate = function recalculate() {
   if (devices && !this.devices) this.devices = devices;
 };
 
-dealSchema.pre('save', function preSave(next) {
+dealSchema.pre('save', async function preSave() {
   this.recalculate();
-  const def = DEAL_STAGES.find((s) => s.key === this.stage);
+  const company = this.firm ? await Company.findById(this.firm._id || this.firm).lean() : null;
+  const stages = stagesOf(company);
+  if (!this.stage) this.stage = stages[0].key;
+  if (!stages.some((s) => s.key === this.stage)) throw Object.assign(new Error(`Unknown stage "${this.stage}" for this company`), { status: 400 });
+  const def = stages.find((s) => s.key === this.stage);
   const useStageDefault = this.isNew ? this.probability == null : this.isModified('stage') && !this.isModified('probability');
   if (def && useStageDefault) this.probability = def.probability;
   if (this.isNew || this.isModified('stage')) {
@@ -74,7 +80,6 @@ dealSchema.pre('save', function preSave(next) {
     if (this.stage === 'won' && !this.wonAt) this.wonAt = new Date();
     if (this.stage === 'lost' && !this.lostAt) this.lostAt = new Date();
   }
-  next();
 });
 
 dealSchema.virtual('weightedValue').get(function weighted() {

@@ -37,10 +37,10 @@ router.get(
     const scope = await scopeFilter(req.user);
     const role = req.user.role;
     const jobs = [];
-    if (can(role, 'leads', 'read')) jobs.push(Lead.find({ ...scope, $or: [{ firstName: rx }, { lastName: rx }, { company: rx }, { email: rx }, { phone: rx }] }).limit(6).then((r) => r.map((x) => ({ kind: 'lead', id: x._id, title: x.name, subtitle: x.company }))));
+    if (can(role, 'leads', 'read')) jobs.push(Lead.find({ ...scope, ...req.companyFilter, $or: [{ firstName: rx }, { lastName: rx }, { company: rx }, { email: rx }, { phone: rx }] }).limit(6).then((r) => r.map((x) => ({ kind: 'lead', id: x._id, title: x.name, subtitle: x.company }))));
     if (can(role, 'accounts', 'read')) jobs.push(Account.find({ ...scope, $or: [{ name: rx }, { 'address.city': rx }] }).limit(6).then((r) => r.map((x) => ({ kind: 'account', id: x._id, title: x.name, subtitle: x.industry }))));
     if (can(role, 'contacts', 'read')) jobs.push(Contact.find({ ...scope, $or: [{ firstName: rx }, { lastName: rx }, { email: rx }, { phone: rx }] }).limit(6).populate('account', 'name').then((r) => r.map((x) => ({ kind: 'contact', id: x._id, title: x.name, subtitle: x.account?.name }))));
-    if (can(role, 'deals', 'read')) jobs.push(Deal.find({ ...scope, name: rx }).limit(6).then((r) => r.map((x) => ({ kind: 'deal', id: x._id, title: x.name, subtitle: x.stage }))));
+    if (can(role, 'deals', 'read')) jobs.push(Deal.find({ ...scope, ...req.companyFilter, name: rx }).limit(6).then((r) => r.map((x) => ({ kind: 'deal', id: x._id, title: x.name, subtitle: x.stage }))));
     res.json({ results: (await Promise.all(jobs)).flat() });
   }),
 );
@@ -53,10 +53,10 @@ router.get(
     const Model = { lead: Lead, account: Account, contact: Contact, deal: Deal }[kind];
     if (!Model || !mongoose.isValidObjectId(id)) throw badRequest('Bad record');
     if (!can(req.user.role, `${kind}s`, 'read')) throw forbidden();
-    if (!(await Model.exists({ _id: id, ...(await scopeFilter(req.user)) }))) throw notFound();
+    if (!(await Model.exists({ _id: id, ...(await scopeFilter(req.user)), ...(['lead', 'deal'].includes(kind) ? req.companyFilter : {}) }))) throw notFound();
     const [activities, messages] = await Promise.all([
-      Activity.find({ [kind]: id }).sort('-createdAt').limit(100).populate('owner', 'name avatarColor'),
-      Message.find({ [kind]: id }).sort('-scheduledAt').limit(100).populate('automation', 'name').populate('campaign', 'name'),
+      Activity.find({ [kind]: id, ...(['lead', 'deal'].includes(kind) ? {} : req.companyFilter) }).sort('-createdAt').limit(100).populate('owner', 'name avatarColor'),
+      Message.find({ [kind]: id, ...(['lead', 'deal'].includes(kind) ? {} : req.companyFilter) }).sort('-scheduledAt').limit(100).populate('automation', 'name').populate('campaign', 'name'),
     ]);
     const items = [
       ...activities.map((a) => ({ kind: 'activity', at: a.completedAt || a.dueAt || a.createdAt, item: a })),

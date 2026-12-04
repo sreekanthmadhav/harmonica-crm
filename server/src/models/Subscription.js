@@ -3,6 +3,7 @@ import { ObjectId, ownerField, baseOptions } from './common.js';
 
 const subscriptionSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     account: { type: ObjectId, ref: 'Account', required: true, index: true },
     deal: { type: ObjectId, ref: 'Deal' },
     product: { type: ObjectId, ref: 'Product' },

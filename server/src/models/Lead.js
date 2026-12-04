@@ -4,6 +4,7 @@ import { ObjectId, ownerField, consentSchema, baseOptions } from './common.js';
 
 const leadSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, trim: true },
     company: { type: String, trim: true, index: true },

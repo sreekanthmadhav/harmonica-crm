@@ -7,6 +7,7 @@ import { Avatar, Badge, Empty, Spinner, Tabs } from './ui.jsx';
 import { dateTime, relative, titleCase } from '../lib/format.js';
 import { MSG_STATUS_STYLE } from '../lib/constants.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 
 export const ACTIVITY_ICON = { call: Phone, meeting: Users, site_visit: MapPin, email: Mail, whatsapp: MessageCircle, task: CheckSquare, note: StickyNote, demo: MonitorPlay };
 const CHANNEL_ICON = { email: Mail, whatsapp: MessageCircle, sms: MessageCircle, linkedin: Linkedin, facebook: Send, instagram: Send };
@@ -14,6 +15,8 @@ const CHANNEL_ICON = { email: Mail, whatsapp: MessageCircle, sms: MessageCircle,
 function Composer({ refs, onDone, to }) {
   const toast = useToast();
   const { meta, can } = useAuth();
+  const { isAll, companies, current } = useCompany();
+  const [firm, setFirm] = useState(refs.firm || (isAll ? '' : current));
   const [tab, setTab] = useState('note');
   const [form, setForm] = useState({ type: 'call', subject: '', notes: '', dueAt: '', channel: 'email', to: '', body: '', msgSubject: '' });
   const [busy, setBusy] = useState(false);
@@ -24,7 +27,7 @@ function Composer({ refs, onDone, to }) {
     setBusy(true);
     try {
       if (tab === 'message') {
-        await api.post('/messages', { channel: form.channel, to: recipient, subject: form.msgSubject, body: form.body, ...refs });
+        await api.post('/messages', { channel: form.channel, to: recipient, subject: form.msgSubject, body: form.body, ...refs, firm: firm || undefined });
         toast('Message sent');
       } else {
         await api.post('/activities', {
@@ -34,6 +37,7 @@ function Composer({ refs, onDone, to }) {
           dueAt: tab === 'task' && form.dueAt ? new Date(form.dueAt).toISOString() : undefined,
           done: tab === 'note',
           ...refs,
+          firm: firm || undefined,
         });
         toast(tab === 'note' ? 'Note added' : 'Activity scheduled');
       }
@@ -66,8 +70,14 @@ function Composer({ refs, onDone, to }) {
           <textarea className="input col-span-6" rows={4} placeholder="Message" value={form.body} onChange={set('body')} />
         </div>
       )}
-      <div className="flex justify-end mt-3">
-        <button className="btn-dark btn-sm" disabled={busy || (tab === 'note' && !form.notes) || (tab === 'task' && !form.subject) || (tab === 'message' && (!form.body || !recipient))} onClick={submit}>
+      <div className="flex justify-end items-center gap-2 mt-3">
+        {!refs.firm && isAll && (
+          <select className="input !w-auto !h-8 text-[13px]" value={firm} onChange={(e) => setFirm(e.target.value)}>
+            <option value="">For which company?</option>
+            {companies.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </select>
+        )}
+        <button className="btn-dark btn-sm" disabled={busy || (!firm && isAll) || (tab === 'note' && !form.notes) || (tab === 'task' && !form.subject) || (tab === 'message' && (!form.body || !recipient))} onClick={submit}>
           {busy ? <Spinner className="!text-white" /> : tab === 'message' ? <><Send size={14} /> Send</> : 'Save'}
         </button>
       </div>

@@ -1,7 +1,14 @@
 /** Form definitions shared by list pages and detail pages. */
+import { stagesFor } from '../context/CompanyContext.jsx';
+
+// Shown only in "All companies" view when creating; otherwise the record goes to the selected company.
+const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', required: true, placeholder: 'Pick a company…', hidden: (v, { company }) => !company.isAll || Boolean(v._id) };
+const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
+const useCaseOptions = (m, c, v) => companyOf(c, v)?.useCases?.length ? companyOf(c, v).useCases : m?.useCases;
 const owner = { name: 'owner', label: 'Owner', type: 'ref', source: 'user', half: true, placeholder: 'Me', hidden: (_v, { can }) => !can('users', 'read') };
 
 export const leadFields = [
+  firm,
   { section: 'Person' },
   { name: 'firstName', label: 'First name', required: true, half: true },
   { name: 'lastName', label: 'Last name', half: true },
@@ -16,7 +23,7 @@ export const leadFields = [
   { name: 'state', label: 'State', half: true },
   { name: 'connectedLoadKw', label: 'Connected load (kW)', type: 'number', half: true },
   { name: 'estimatedDevices', label: 'Est. devices / points', type: 'number', half: true },
-  { name: 'useCases', label: 'Interested in', type: 'multi', options: (m) => m?.useCases },
+  { name: 'useCases', label: 'Interested in', type: 'multi', options: useCaseOptions },
   { section: 'Qualification' },
   { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true, required: true },
   { name: 'status', label: 'Status', type: 'select', options: (m) => m?.leadStatuses?.filter((s) => s !== 'converted'), half: true, required: true },
@@ -72,10 +79,11 @@ export const contactFields = [
 ];
 
 export const dealFields = [
+  firm,
   { name: 'name', label: 'Deal name', required: true, placeholder: 'Company: what they are buying' },
   { name: 'account', label: 'Account', type: 'ref', source: 'account', half: true },
   { name: 'contact', label: 'Main contact', type: 'ref', source: 'contact', half: true, filter: (v) => (v.account ? { account: v.account } : {}) },
-  { name: 'stage', label: 'Stage', type: 'select', options: (m) => m?.dealStages?.filter((s) => !['won', 'lost'].includes(s.key)).map((s) => ({ value: s.key, label: s.label })), half: true, hidden: (v) => Boolean(v._id) },
+  { name: 'stage', label: 'Stage', type: 'select', options: (m, c, v) => stagesFor(companyOf(c, v), m).filter((s) => !['won', 'lost'].includes(s.key)).map((s) => ({ value: s.key, label: s.label })), half: true, hidden: (v) => Boolean(v._id) },
   { name: 'expectedCloseDate', label: 'Expected close', type: 'date', half: true },
   { name: 'probability', label: 'Probability %', type: 'number', min: 0, max: 100, half: true },
   owner,
@@ -83,13 +91,14 @@ export const dealFields = [
   { name: 'devices', label: 'Devices / points', type: 'number', half: true },
   { name: 'amountOverride', label: 'Value override (₹)', type: 'number', half: true, hint: 'Leave empty to use line items' },
   { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true },
-  { name: 'useCases', label: 'Use cases', type: 'multi', options: (m) => m?.useCases },
+  { name: 'useCases', label: 'Use cases', type: 'multi', options: useCaseOptions },
   { name: 'nextStep', label: 'Next step' },
   { name: 'competitorNotes', label: 'Competition notes (internal)', type: 'textarea', rows: 2 },
   { name: 'tags', label: 'Tags', type: 'tags' },
 ];
 
 export const activityFields = [
+  firm,
   { name: 'type', label: 'Type', type: 'select', options: (m) => m?.activityTypes, half: true, required: true },
   { name: 'priority', label: 'Priority', type: 'select', options: ['low', 'normal', 'high'], half: true },
   { name: 'subject', label: 'Subject', required: true },
@@ -101,12 +110,13 @@ export const activityFields = [
 ];
 
 export const productFields = [
+  firm,
   { name: 'sku', label: 'SKU', required: true, half: true },
   { name: 'type', label: 'Type', type: 'select', options: (m) => m?.productTypes, half: true, required: true },
   { name: 'name', label: 'Name', required: true },
   { name: 'category', label: 'Category', half: true },
   { name: 'unit', label: 'Unit', half: true, placeholder: 'unit, point, site…' },
-  { name: 'price', label: 'Price (₹)', type: 'number', half: true, required: true },
+  { name: 'price', label: 'Price (₹)', type: 'number', half: true, required: true, hint: '0 = price on request' },
   { name: 'billingCycle', label: 'Billing', type: 'select', options: (m) => m?.billingCycles, half: true, required: true },
   { name: 'taxPct', label: 'GST %', type: 'number', half: true },
   { name: 'active', type: 'checkbox', checkboxLabel: 'Active (available for quotes)', half: true },
@@ -114,6 +124,7 @@ export const productFields = [
 ];
 
 export const subscriptionFields = [
+  firm,
   { name: 'account', label: 'Account', type: 'ref', source: 'account', required: true },
   { name: 'planName', label: 'Plan', required: true },
   { name: 'product', label: 'Product', type: 'ref', source: 'product', filter: () => ({ type: 'subscription' }), half: true },
@@ -129,6 +140,7 @@ export const subscriptionFields = [
 ];
 
 export const campaignFields = [
+  firm,
   { name: 'name', label: 'Campaign name', required: true },
   { name: 'type', label: 'Type', type: 'select', options: ['email_blast', 'whatsapp_broadcast', 'social_post', 'event', 'webinar', 'expo', 'content', 'paid_ads'], half: true },
   { name: 'channel', label: 'Channel', type: 'select', options: ['email', 'whatsapp', 'sms', 'linkedin', 'facebook', 'instagram', 'offline', 'multi'], half: true },
@@ -161,6 +173,7 @@ export const userFields = [
   { name: 'phone', label: 'Phone', half: true },
   { name: 'territory', label: 'Territory', half: true },
   { name: 'manager', label: 'Reports to', type: 'ref', source: 'user', half: true },
+  { name: 'companies', label: 'Companies this person works for (none selected = all)', type: 'multi', options: (m, c) => c.companies.map((x) => ({ value: x._id, label: x.name })), hidden: (v) => ['director', 'admin'].includes(v.role) },
   { name: 'targets.monthlyRevenue', label: 'Monthly revenue target (₹)', type: 'number', half: true },
   { name: 'targets.monthlyDeals', label: 'Monthly deals target', type: 'number', half: true },
   { name: 'avatarColor', label: 'Avatar colour', type: 'color', half: true },

@@ -12,6 +12,7 @@ const router = Router();
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
 const sessionPayload = (user) => ({
+  // companies the user can access are loaded by the client from /api/companies
   user,
   role: ROLES[user.role],
   permissions: PERMISSIONS[user.role],

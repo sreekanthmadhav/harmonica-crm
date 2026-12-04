@@ -1,8 +1,19 @@
-# Harmonica CRM
+# Kabani Group CRM
 
-Sales and marketing CRM for **Harmonica Energy**: selling IoT monitoring hardware (gateways, energy meters,
-DT-Nodes, vibration nodes, sensors) together with cloud subscriptions and services to industrial and
-institutional customers.
+One sales and marketing CRM for the Kabani Tech group of companies:
+
+| Company | Domain | Sells |
+|---|---|---|
+| Kabani Tech | kabanitech.com | Product design & engineering, embedded, PCB, prototyping, pilot builds, custom software, MedTech |
+| Harmonica Energy | harmonicaenergy.com | Energy & asset monitoring hardware, platform subscriptions, setup and audit services |
+| OneIQ | oneiq.xyz | HR / attendance / payroll SaaS plans and the AT100 attendance terminal |
+| Eventribe | eventribe.in | Event pages, QR ticketing and check-in |
+
+A **company switcher** in the top bar changes the whole CRM to one company (its products & services, pipeline stages,
+leads, deals, campaigns, automations, subscriptions) or to **All companies** for a group view. Customer accounts and
+contacts are shared across the group, so one customer can buy from several companies. Companies, their domains, brand
+colours, pipeline stages and use cases are edited under **Admin → Companies**; users can be limited to some companies
+under **Team & roles**.
 
 Built on the **MERN** stack: MongoDB, Express, React (Vite + Tailwind) and Node.js.
 
@@ -10,6 +21,7 @@ Built on the **MERN** stack: MongoDB, Express, React (Vite + Tailwind) and Node.
 
 | Area | Highlights |
 |---|---|
+| **Multiple companies** | Switcher in the top bar, per-company products/services, pipeline stages, use cases, campaigns and automations; group dashboard across companies; per-user company access. |
 | **Role-based logins** | Director, Admin, BDM, Sales, Marketing, Customer Success. Sales see only their own records, BDMs see their team's, leadership sees everything. Permission matrix in one file. |
 | **Leads** | Sources (website, WhatsApp, LinkedIn, expo, energy auditor, referral…), score, connected load, use cases, opt-in consent, one-click convert to account + contact + deal. |
 | **Pipeline** | Drag-and-drop board: Discovery → Site survey → Pilot/PoC → Proposal → Negotiation → Won/Lost. Lost needs a reason. |
@@ -61,8 +73,9 @@ All use the password **`Harmonica@123`**. Change or remove them before real use.
 | Marketing | marketing@harmonica.local |
 | Customer success | support@harmonica.local |
 
-Demo companies and people are fictional. **Product prices in the seed are placeholders**; replace them under
-*Products & plans* with the real price list.
+Demo customers and people are fictional. Product lists come from each company's website; the Harmonica demo prices
+are placeholders. The reset script (below) loads the website catalogues with public prices only (OneIQ plans);
+everything else shows *On request* until you set a price.
 
 ## Scripts
 

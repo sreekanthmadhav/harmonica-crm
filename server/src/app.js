@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import env from './config/env.js';
 import { authenticate } from './middleware/auth.js';
+import { companyContext } from './middleware/company.js';
+import companyRoutes from './routes/companies.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
@@ -35,6 +37,8 @@ export function createApp() {
 
   const api = express.Router();
   api.use(authenticate);
+  api.use(companyContext);
+  api.use('/companies', companyRoutes);
   api.use('/users', userRoutes);
   api.use('/leads', leadRoutes);
   api.use('/accounts', accounts);

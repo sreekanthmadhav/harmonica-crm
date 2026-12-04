@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { Deal, Account, Subscription, Activity } from '../models/index.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
-import { DEAL_STAGES, DEAL_STAGE_KEYS } from '../config/pipeline.js';
+import { Company } from '../models/index.js';
+import { stagesOf } from '../models/Company.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
@@ -13,6 +14,7 @@ const populate = [
   { path: 'owner', select: 'name avatarColor' },
   { path: 'account', select: 'name industry type' },
   { path: 'contact', select: 'firstName lastName email phone whatsapp' },
+  { path: 'firm', select: 'name shortName brandColor pipeline' },
 ];
 
 /** Kanban board: open + recently closed deals grouped by stage. */
@@ -20,12 +22,13 @@ router.get(
   '/board',
   authorize('deals', 'read'),
   asyncHandler(async (req, res) => {
-    const filter = await scopeFilter(req.user);
+    if (!req.company) return res.json({ needsCompany: true, columns: [] });
+    const filter = { ...(await scopeFilter(req.user)), ...req.companyFilter };
     if (req.query.owner) filter.owner = req.query.owner === 'me' ? req.user._id : req.query.owner;
     const since = new Date(Date.now() - 90 * 86_400_000);
     filter.$or = [{ stage: { $nin: ['won', 'lost'] } }, { stageChangedAt: { $gte: since } }];
     const deals = await Deal.find(filter).sort('-updatedAt').populate(populate);
-    const columns = DEAL_STAGES.map((s) => {
+    const columns = stagesOf(req.company).map((s) => {
       const items = deals.filter((d) => d.stage === s.key);
       return {
         ...s,
@@ -51,6 +54,7 @@ async function onWon(deal, user) {
     const renewal = new Date(start);
     renewal.setMonth(renewal.getMonth() + months);
     await Subscription.create({
+      firm: deal.firm?._id || deal.firm,
       account: deal.account?._id || deal.account,
       deal: deal._id,
       product: item.product,
@@ -65,8 +69,9 @@ async function onWon(deal, user) {
     });
   }
   await Activity.create({
+    firm: deal.firm?._id || deal.firm,
     type: 'task',
-    subject: `Plan installation & onboarding for ${deal.name}`,
+    subject: `Plan delivery & onboarding for ${deal.name}`,
     dueAt: new Date(Date.now() + 2 * 86_400_000),
     deal: deal._id,
     account: deal.account?._id || deal.account,
@@ -79,9 +84,11 @@ router.patch(
   '/:id/stage',
   authorize('deals', 'update'),
   asyncHandler(async (req, res) => {
-    const { stage, lostReason } = z.object({ stage: z.enum(DEAL_STAGE_KEYS), lostReason: z.string().optional() }).parse(req.body);
-    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)) });
+    const { stage, lostReason } = z.object({ stage: z.string().min(1), lostReason: z.string().optional() }).parse(req.body);
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
     if (!deal) throw notFound('Deal');
+    const company = deal.firm ? await Company.findById(deal.firm).lean() : null;
+    if (!stagesOf(company).some((s) => s.key === stage)) throw badRequest(`Unknown stage "${stage}"`);
     if (deal.stage === stage) return res.json(await deal.populate(populate));
     if (stage === 'lost' && !lostReason && !deal.lostReason) throw badRequest('Please give a reason for losing the deal');
     const before = deal.toObject();
@@ -91,6 +98,7 @@ router.patch(
     await deal.save();
     await deal.populate(populate);
     await Activity.create({
+      firm: deal.firm,
       type: 'note',
       subject: `Stage moved: ${before.stage} → ${stage}`,
       deal: deal._id,

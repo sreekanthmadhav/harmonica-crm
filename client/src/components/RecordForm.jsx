@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
 import { useFetch } from '../api/hooks.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { useToast } from './Toast.jsx';
 import { Drawer, Field } from './ui.jsx';
 import { titleCase, personName } from '../lib/format.js';
@@ -23,7 +24,7 @@ const toDateInput = (v) => (v ? new Date(v).toISOString().slice(0, 10) : '');
 
 /** Loads a reference list (users, accounts, products...) once per form. */
 function RefSelect({ source, value, onChange, filter, placeholder = 'Select…' }) {
-  const paths = { user: '/users', account: '/accounts', contact: '/contacts', product: '/products', campaign: '/campaigns' };
+  const paths = { user: '/users', account: '/accounts', contact: '/contacts', product: '/products', campaign: '/campaigns', company: '/companies' };
   const { data } = useFetch(paths[source], { limit: 500, sort: source === 'user' ? 'name' : 'name', ...(filter || {}) });
   const items = data?.data || [];
   return (
@@ -37,19 +38,23 @@ function RefSelect({ source, value, onChange, filter, placeholder = 'Select…' 
 }
 
 function MultiChips({ options, value = [], onChange }) {
-  const toggle = (o) => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o]);
+  const ids = (value || []).map((v) => (v && typeof v === 'object' ? v._id : v));
+  const toggle = (o) => onChange(ids.includes(o) ? ids.filter((x) => x !== o) : [...ids, o]);
   return (
     <div className="flex flex-wrap gap-1.5">
-      {options.map((o) => (
-        <button type="button" key={o} onClick={() => toggle(o)} className={`chip ${value.includes(o) ? 'bg-ink text-white border-ink' : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'}`}>{o}</button>
-      ))}
+      {options.map((opt) => {
+        const o = typeof opt === 'object' ? opt.value : opt;
+        const label = typeof opt === 'object' ? opt.label : opt;
+        return <button type="button" key={o} onClick={() => toggle(o)} className={`chip ${ids.includes(o) ? 'bg-ink text-white border-ink' : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'}`}>{label}</button>;
+      })}
     </div>
   );
 }
 
 export function FieldInput({ field, value, onChange, values }) {
   const { meta } = useAuth();
-  const options = typeof field.options === 'function' ? field.options(meta) : field.options;
+  const company = useCompany();
+  const options = typeof field.options === 'function' ? field.options(meta, company, values) : field.options;
   switch (field.type) {
     case 'textarea':
       return <textarea className="input" rows={field.rows || 3} value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} />;
@@ -90,11 +95,12 @@ export function FieldInput({ field, value, onChange, values }) {
 
 export function RecordForm({ fields, values, setValues, errors = {} }) {
   const { can } = useAuth();
+  const company = useCompany();
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-4">
       {fields.map((f, i) => {
         if (f.section) return <div key={`s${i}`} className="col-span-2 kicker pt-2 border-t border-neutral-100 first:border-0 first:pt-0">{f.section}</div>;
-        if (f.hidden?.(values, { can })) return null;
+        if (f.hidden?.(values, { can, company })) return null;
         return (
           <Field key={f.name} label={f.type === 'checkbox' ? null : `${f.label}${f.required ? ' *' : ''}`} hint={f.hint} error={errors[f.name]} className={f.half ? 'col-span-1' : 'col-span-2'}>
             <FieldInput field={f} value={getPath(values, f.name)} values={values} onChange={(v) => setValues((s) => setPath(s, f.name, v))} />

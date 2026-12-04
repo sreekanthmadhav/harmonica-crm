@@ -4,6 +4,7 @@ import { ObjectId, baseOptions } from './common.js';
 
 const messageSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     channel: { type: String, enum: CHANNELS, required: true },
     direction: { type: String, enum: ['outbound', 'inbound'], default: 'outbound' },
     to: String,

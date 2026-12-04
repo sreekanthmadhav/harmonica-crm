@@ -9,7 +9,9 @@ import { RecordDrawer } from '../components/RecordForm.jsx';
 import ListPage from '../components/ListPage.jsx';
 import { Avatar, Modal, PageHeader, PageLoader, FilterChips, OwnerCell, Badge } from '../components/ui.jsx';
 import { dealFields } from '../lib/schemas.js';
-import { STAGE_COLOR } from '../lib/constants.js';
+import { stageColor } from '../lib/constants.js';
+import { useCompany } from '../context/CompanyContext.jsx';
+import { CompanyMark, CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase } from '../lib/format.js';
 
 function DealCard({ d, onDragStart }) {
@@ -34,6 +36,21 @@ function DealCard({ d, onDragStart }) {
   );
 }
 
+function PickCompany() {
+  const { companies, setCurrent } = useCompany();
+  return (
+    <div className="card p-8 text-center">
+      <div className="font-semibold">Each company has its own pipeline stages</div>
+      <div className="text-sm text-neutral-500 mt-1">Pick a company to open its board, or use the List view to see every company's deals together.</div>
+      <div className="flex flex-wrap justify-center gap-3 mt-6">
+        {companies.map((c) => (
+          <button key={c._id} onClick={() => setCurrent(c._id)} className="flex items-center gap-2.5 rounded-xl border border-neutral-200 px-4 py-3 hover:border-neutral-400 hover:shadow-card"><CompanyMark company={c} size={30} /><span className="font-medium">{c.name}</span></button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Board({ owner }) {
   const toast = useToast();
   const { data, loading, reload, setData } = useFetch('/deals/board', { owner });
@@ -42,6 +59,8 @@ function Board({ owner }) {
   const [reason, setReason] = useState('');
 
   if (loading && !data) return <PageLoader />;
+  if (data?.needsCompany) return <PickCompany />;
+  const stages = data.columns;
 
   const onDragStart = (e, d) => e.dataTransfer.setData('text/plain', JSON.stringify({ id: d._id, from: d.stage }));
   const move = async (id, stage, lostReason) => {
@@ -79,7 +98,7 @@ function Board({ owner }) {
             className={`w-[272px] shrink-0 rounded-xl flex flex-col max-h-[calc(100vh-220px)] transition ${over === c.key ? 'bg-brand-50 ring-2 ring-brand-200' : 'bg-neutral-100/80'}`}>
             <div className="px-3 pt-3 pb-2">
               <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: STAGE_COLOR[c.key] }} />
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: stageColor(c.key, stages) }} />
                 <span className="text-[13px] font-semibold">{c.label}</span>
                 <span className="text-[12px] text-neutral-500">{c.count}</span>
                 <span className="ml-auto text-[11px] text-neutral-400">{c.probability}%</span>
@@ -103,9 +122,10 @@ function Board({ owner }) {
 }
 
 export default function Deals() {
-  const { can, meta, session } = useAuth();
+  const { can, session } = useAuth();
+  const { stages, isAll, company } = useCompany();
   const nav = useNavigate();
-  const [view, setView] = useState('board');
+  const [view, setView] = useState(isAll ? 'list' : 'board');
   const [owner, setOwner] = useState('');
   const [create, setCreate] = useState(false);
   const toggle = (
@@ -119,21 +139,21 @@ export default function Deals() {
       <ListPage
         title="Pipeline"
         kicker="Sell"
-        subtitle="Device + subscription deals, valued as first-year revenue"
+        subtitle="Deals valued as one-time + recurring (first-year) revenue"
         endpoint="/deals"
         resource="deals"
         createLabel="New deal"
         fields={dealFields}
-        defaults={{ stage: 'discovery' }}
+        defaults={{ stage: stages[0]?.key }}
         linkTo={(r) => `/deals/${r._id}`}
         headerExtra={<div className="flex justify-end -mt-2 mb-3">{toggle}</div>}
-        filters={[{ key: 'stage', label: 'Stage', options: (meta?.dealStages || []).map((s) => ({ value: s.key, label: s.label })) }]}
+        filters={isAll ? [] : [{ key: 'stage', label: 'Stage', options: stages.map((s) => ({ value: s.key, label: s.label })) }]}
         columns={[
-          { key: 'name', label: 'Deal', render: (r) => <div><div className="font-medium">{r.name}</div><div className="text-[12px] text-neutral-500">{r.account?.name}</div></div>, csv: (r) => r.name },
-          { key: 'stage', label: 'Stage', render: (r) => <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLOR[r.stage] }} />{titleCase(r.stage)}</span>, csv: (r) => r.stage },
-          { key: 'oneTimeValue', label: 'Hardware & services', className: 'text-right', render: (r) => inr(r.oneTimeValue, { compact: true }), csv: (r) => r.oneTimeValue },
+          { key: 'name', label: 'Deal', render: (r) => <div className="min-w-[240px]"><div className="font-medium">{r.name}</div><div className="text-[12px] text-neutral-500">{r.account?.name}</div></div>, csv: (r) => r.name },
+          { key: 'stage', label: 'Stage', render: (r) => { const st = r.firm?.pipeline ? [...r.firm.pipeline] : stages; const label = st.find((s) => s.key === r.stage)?.label || titleCase(r.stage); return <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: stageColor(r.stage, st) }} />{label}</span>; }, csv: (r) => r.stage },
+          { key: 'oneTimeValue', label: 'One-time', className: 'text-right', render: (r) => inr(r.oneTimeValue, { compact: true }), csv: (r) => r.oneTimeValue },
           { key: 'mrr', label: 'MRR', className: 'text-right', render: (r) => inr(r.mrr, { compact: true }), csv: (r) => r.mrr },
-          { key: 'firstYearValue', label: 'First-year value', className: 'text-right font-semibold', render: (r) => inr(r.firstYearValue, { compact: true }), csv: (r) => r.firstYearValue },
+          { key: 'firstYearValue', label: 'First year', className: 'text-right font-semibold whitespace-nowrap', render: (r) => inr(r.firstYearValue, { compact: true }), csv: (r) => r.firstYearValue },
           { key: 'probability', label: 'Prob.', className: 'text-right', render: (r) => `${r.probability}%`, csv: (r) => r.probability },
           { key: 'expectedCloseDate', label: 'Close', render: (r) => date(r.expectedCloseDate), csv: (r) => r.expectedCloseDate },
           { key: 'useCases', label: 'Use case', render: (r) => r.useCases?.[0] && <Badge>{r.useCases[0]}</Badge>, csv: (r) => r.useCases?.join('; ') },
@@ -144,14 +164,14 @@ export default function Deals() {
   }
   return (
     <div>
-      <PageHeader kicker="Sell" title="Pipeline" subtitle="Drag a deal to move it. Moving to Won creates its subscriptions and an onboarding task."
+      <PageHeader kicker="Sell" title={company ? `${company.shortName || company.name} pipeline` : 'Pipeline'} subtitle="Drag a deal to move it. Moving to Won creates its subscriptions and an onboarding task."
         actions={<>
           {session?.role?.scope !== 'own' && <FilterChips value={owner} onChange={setOwner} allLabel="All deals" options={[{ value: 'me', label: 'Mine' }]} />}
           {toggle}
           {can('deals', 'create') && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={16} /> New deal</button>}
         </>} />
       <Board owner={owner} />
-      <RecordDrawer open={create} onClose={() => setCreate(false)} title="New deal" endpoint="/deals" fields={dealFields} defaults={{ stage: 'discovery' }} onSaved={(d) => nav(`/deals/${d._id}`)} />
+      <RecordDrawer open={create} onClose={() => setCreate(false)} title="New deal" endpoint="/deals" fields={dealFields} defaults={{ stage: stages[0]?.key }} onSaved={(d) => nav(`/deals/${d._id}`)} />
     </div>
   );
 }

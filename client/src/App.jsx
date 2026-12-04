@@ -21,6 +21,7 @@ import Messages from './pages/Messages.jsx';
 import Team from './pages/Team.jsx';
 import Integrations from './pages/Integrations.jsx';
 import Profile from './pages/Profile.jsx';
+import Companies from './pages/Companies.jsx';
 import { ShieldOff } from 'lucide-react';
 
 function Guard({ res, children }) {
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="team" element={g('users', <Team />)} />
         <Route path="integrations" element={g('integrations', <Integrations />)} />
         <Route path="profile" element={<Profile />} />
+        <Route path="companies" element={g('companies', <Companies />)} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Empty title="Page not found" />} />
       </Route>

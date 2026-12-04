@@ -63,6 +63,7 @@ export async function runAutomation(automation, { kind, record, user }) {
     const data = await templateData(kind, record, person, user);
     if (step.action === 'create_task') {
       await Activity.create({
+        firm: record.firm?._id || record.firm,
         type: step.channel === 'whatsapp' ? 'whatsapp' : 'task',
         subject: renderTemplate(step.subject || step.body, data),
         notes: renderTemplate(step.body, data),
@@ -76,6 +77,7 @@ export async function runAutomation(automation, { kind, record, user }) {
       continue;
     }
     await Message.create({
+      firm: record.firm?._id || record.firm,
       channel: step.channel,
       to,
       subject: renderTemplate(step.subject, data),
@@ -95,7 +97,9 @@ export async function runAutomation(automation, { kind, record, user }) {
 }
 
 export async function handleEvent(event, { kind, record, user, changes = {} }) {
-  const automations = await Automation.find({ active: true, 'trigger.event': event });
+  const firm = record.firm?._id || record.firm;
+  // An automation runs for records of its own company (or for every company if it has none).
+  const automations = await Automation.find({ active: true, 'trigger.event': event, $or: [{ firm }, { firm: null }] });
   const subject = { ...(record.toObject ? record.toObject() : record), ...changes };
   for (const automation of automations) {
     if (!matchesConditions(automation.trigger.conditions, subject)) continue;

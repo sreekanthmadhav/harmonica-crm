@@ -16,6 +16,7 @@ const userInput = z.object({
   phone: z.string().optional(),
   territory: z.string().optional(),
   manager: z.string().nullable().optional(),
+  companies: z.array(z.string()).optional(),
   active: z.boolean().optional(),
   avatarColor: z.string().optional(),
   targets: z.object({ monthlyRevenue: z.coerce.number().optional(), monthlyDeals: z.coerce.number().optional() }).optional(),
@@ -26,7 +27,7 @@ router.get(
   '/',
   authorize('users', 'read'),
   asyncHandler(async (_req, res) => {
-    const users = await User.find().sort('name').populate('manager', 'name');
+    const users = await User.find().sort('name').populate('manager', 'name').populate('companies', 'name shortName brandColor');
     res.json({ data: users, total: users.length });
   }),
 );

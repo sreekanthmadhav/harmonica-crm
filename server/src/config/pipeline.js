@@ -33,7 +33,7 @@ export const USE_CASES = [
   'Continuous energy audit', 'Water & pump monitoring',
 ];
 
-export const PRODUCT_TYPES = ['device', 'subscription', 'service'];
+export const PRODUCT_TYPES = ['device', 'software', 'subscription', 'service'];
 export const BILLING_CYCLES = ['one_time', 'monthly', 'quarterly', 'yearly'];
 
 export const ACTIVITY_TYPES = ['call', 'meeting', 'site_visit', 'email', 'whatsapp', 'task', 'note', 'demo'];

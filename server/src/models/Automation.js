@@ -22,6 +22,7 @@ const stepSchema = new mongoose.Schema({
 
 const automationSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     name: { type: String, required: true },
     description: String,
     active: { type: Boolean, default: true },

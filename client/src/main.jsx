@@ -8,6 +8,7 @@ import '@fontsource/ibm-plex-sans/700.css';
 import './index.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { CompanyProvider } from './context/CompanyContext.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -15,7 +16,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <CompanyProvider>
+            <App />
+          </CompanyProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

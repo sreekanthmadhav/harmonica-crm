@@ -4,7 +4,8 @@ import { baseOptions } from './common.js';
 
 const productSchema = new mongoose.Schema(
   {
-    sku: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
+    sku: { type: String, required: true, uppercase: true, trim: true },
     name: { type: String, required: true },
     type: { type: String, enum: PRODUCT_TYPES, default: 'device' },
     category: String,
@@ -17,5 +18,7 @@ const productSchema = new mongoose.Schema(
   },
   baseOptions,
 );
+
+productSchema.index({ firm: 1, sku: 1 }, { unique: true });
 
 export default mongoose.model('Product', productSchema);

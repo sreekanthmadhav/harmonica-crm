@@ -12,6 +12,7 @@ import { leadFields } from '../lib/schemas.js';
 import { LEAD_STATUS_STYLE } from '../lib/constants.js';
 import { inr, date, titleCase, num } from '../lib/format.js';
 import { ScoreBar } from './Leads.jsx';
+import { CompanyTag } from '../components/CompanySwitcher.jsx';
 
 export default function LeadDetail() {
   const { id } = useParams();
@@ -55,7 +56,7 @@ export default function LeadDetail() {
       <PageHeader
         back={{ to: '/leads', label: 'Leads' }}
         title={lead.name}
-        subtitle={[lead.title, lead.company].filter(Boolean).join(' at ')}
+        subtitle={<><CompanyTag company={lead.firm} />{lead.firm && ' · '}{[lead.title, lead.company].filter(Boolean).join(' at ')}</>}
         actions={
           <>
             {can('leads', 'delete') && <button className="btn-ghost" onClick={remove}><Trash2 size={15} /></button>}
@@ -112,7 +113,7 @@ export default function LeadDetail() {
           </Section>
           {lead.notes && <Section title="Notes"><p className="text-sm text-neutral-700 whitespace-pre-line">{lead.notes}</p></Section>}
         </div>
-        <Timeline kind="lead" id={id} refs={{ lead: id }} to={lead} />
+        <Timeline kind="lead" id={id} refs={{ lead: id, firm: lead.firm?._id || lead.firm }} to={lead} />
       </div>
 
       <RecordDrawer open={edit} onClose={() => setEdit(false)} title="Edit lead" endpoint="/leads" fields={leadFields} record={lead} onSaved={reload} />

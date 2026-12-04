@@ -9,3 +9,4 @@ export { default as Subscription } from './Subscription.js';
 export { default as Campaign } from './Campaign.js';
 export { default as Automation } from './Automation.js';
 export { default as Message } from './Message.js';
+export { default as Company } from './Company.js';

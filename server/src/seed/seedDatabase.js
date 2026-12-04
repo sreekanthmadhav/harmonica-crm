@@ -1,4 +1,5 @@
-import { User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message } from '../models/index.js';
+import { User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message, Company } from '../models/index.js';
+import { createCompanies } from './companies.js';
 import * as D from './data.js';
 
 const day = 86_400_000;
@@ -6,19 +7,23 @@ const ago = (n) => new Date(Date.now() - n * day);
 
 export async function seedDatabase({ force = false } = {}) {
   if (!force && (await User.countDocuments())) return { skipped: true };
-  await Promise.all([User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message].map((M) => M.deleteMany({})));
+  await Promise.all([User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message, Company].map((M) => M.deleteMany({})));
+
+  const CO = await createCompanies({ Company, Product }, { demoPrices: true, skipProductsFor: ['harmonica'] });
+  const H = CO.harmonica._id;
+  const COMPANY_ACCESS = { bdm: ['harmonica', 'kabani'], bdm2: ['harmonica', 'oneiq', 'eventribe'], sales1: ['harmonica'], sales2: ['harmonica'], sales3: ['harmonica', 'oneiq'] };
 
   // Users (managers first so reports can point at them)
   const U = {};
   for (const u of D.users) {
     const { key, manager, ...rest } = u;
-    const user = new User({ ...rest, manager: manager ? U[manager]._id : undefined });
+    const user = new User({ ...rest, manager: manager ? U[manager]._id : undefined, companies: (COMPANY_ACCESS[key] || []).map((k) => CO[k]._id) });
     await user.setPassword(D.DEMO_PASSWORD);
     await user.save();
     U[key] = user;
   }
 
-  const products = await Product.insertMany(D.products);
+  const products = await Product.insertMany(D.products.map((p) => ({ ...p, firm: H })));
   const P = Object.fromEntries(products.map((p) => [p.sku, p]));
 
   const A = {};
@@ -43,14 +48,14 @@ export async function seedDatabase({ force = false } = {}) {
   const campaigns = [];
   for (const c of D.campaigns) {
     const { startOffset, ...rest } = c;
-    campaigns.push(await Campaign.create({ ...rest, startDate: new Date(Date.now() + startOffset * day), endDate: new Date(Date.now() + (startOffset + 21) * day), owner: U.marketing._id, createdBy: U.marketing._id }));
+    campaigns.push(await Campaign.create({ ...rest, firm: H, startDate: new Date(Date.now() + startOffset * day), endDate: new Date(Date.now() + (startOffset + 21) * day), owner: U.marketing._id, createdBy: U.marketing._id }));
   }
 
   const leads = [];
   for (const [i, l] of D.makeLeads().entries()) {
     const { owner, daysAgo, ...rest } = l;
     const campaign = rest.source === 'email_campaign' ? campaigns[0]._id : rest.source === 'expo' ? campaigns[1]._id : rest.source === 'linkedin' ? campaigns[2]._id : undefined;
-    const lead = await Lead.create({ ...rest, campaign, owner: U[owner]._id, createdBy: U.marketing._id, nextFollowUpAt: ['new', 'contacted', 'qualified'].includes(rest.status) ? new Date(Date.now() + ((i % 5) - 1) * day) : undefined });
+    const lead = await Lead.create({ ...rest, firm: H, campaign, owner: U[owner]._id, createdBy: U.marketing._id, nextFollowUpAt: ['new', 'contacted', 'qualified'].includes(rest.status) ? new Date(Date.now() + ((i % 5) - 1) * day) : undefined });
     await Lead.collection.updateOne({ _id: lead._id }, { $set: { createdAt: ago(daysAgo) } });
     leads.push(lead);
   }
@@ -65,6 +70,7 @@ export async function seedDatabase({ force = false } = {}) {
     const account = A[acc];
     const closeDate = new Date(Date.now() + daysToClose * day);
     const deal = new Deal({
+      firm: H,
       name, account: account._id, contact: C[acc]?._id, stage, owner: U[owner]._id, createdBy: U[owner]._id,
       expectedCloseDate: closeDate, useCases, nextStep, lostReason,
       source: ['referral', 'website', 'expo', 'linkedin', 'cold_call'][deals.length % 5],
@@ -86,14 +92,15 @@ export async function seedDatabase({ force = false } = {}) {
       const renewal = new Date(start);
       renewal.setMonth(renewal.getMonth() + months);
       await Subscription.create({
+        firm: H,
         account: deal.account, deal: deal._id, product: item.product, planName: item.name, devices: item.quantity,
         mrr: Math.round((item.quantity * item.unitPrice * (1 - item.discountPct / 100)) / months),
         billingCycle: item.billingCycle, startDate: start, renewalDate: renewal, owner: deal.owner, createdBy: U.admin._id,
       });
     }
   }
-  await Subscription.create({ account: A['Periyar Institute of Technology']._id, planName: 'Harmonica Cloud: Standard (legacy hostel meters)', devices: 8, mrr: 2400, billingCycle: 'yearly', startDate: ago(340), renewalDate: new Date(Date.now() + 25 * day), owner: U.support._id, createdBy: U.admin._id });
-  await Subscription.create({ account: A['Lakeview Mall']._id, planName: 'Continuous energy audit (per site)', devices: 1, mrr: 15000, billingCycle: 'monthly', startDate: ago(100), renewalDate: ago(5), status: 'past_due', owner: U.support._id, createdBy: U.admin._id });
+  await Subscription.create({ firm: H, account: A['Periyar Institute of Technology']._id, planName: 'Harmonica Cloud: Standard (legacy hostel meters)', devices: 8, mrr: 2400, billingCycle: 'yearly', startDate: ago(340), renewalDate: new Date(Date.now() + 25 * day), owner: U.support._id, createdBy: U.admin._id });
+  await Subscription.create({ firm: H, account: A['Lakeview Mall']._id, planName: 'Continuous energy audit (per site)', devices: 1, mrr: 15000, billingCycle: 'monthly', startDate: ago(100), renewalDate: ago(5), status: 'past_due', owner: U.support._id, createdBy: U.admin._id });
 
   // Activities
   const acts = [];
@@ -107,26 +114,74 @@ export async function seedDatabase({ force = false } = {}) {
   });
   acts.push({ type: 'meeting', subject: 'Weekly pipeline review with BDMs', dueAt: new Date(Date.now() + 2 * 3600_000), owner: U.director._id, priority: 'high' });
   acts.push({ type: 'call', subject: 'Approve partner pricing for GreenGrid', dueAt: ago(1), deal: deals[8]._id, account: deals[8].account, owner: U.director._id });
-  for (const a of acts) await Activity.create({ ...a, createdBy: a.owner });
+  for (const a of acts) await Activity.create({ firm: H, ...a, createdBy: a.owner });
 
   // Automations
-  const autos = await Automation.insertMany(D.automations.map((a, i) => ({ ...a, createdBy: U.marketing._id, stats: { triggered: [9, 24, 7, 3, 2][i] ?? 0, sent: [17, 61, 10, 5, 2][i] ?? 0, failed: [0, 2, 1, 0, 0][i] ?? 0 } })));
+  const autos = await Automation.insertMany(D.automations.map((a, i) => ({ ...a, firm: H, createdBy: U.marketing._id, stats: { triggered: [9, 24, 7, 3, 2][i] ?? 0, sent: [17, 61, 10, 5, 2][i] ?? 0, failed: [0, 2, 1, 0, 0][i] ?? 0 } })));
 
   // A sample of past follow-up messages
   const msgs = leads.slice(0, 10).map((l, i) => ({
+    firm: H,
     channel: i % 3 === 0 ? 'whatsapp' : 'email', to: i % 3 === 0 ? l.phone : l.email,
     subject: i % 3 === 0 ? undefined : `Thanks for your interest in Harmonica, ${l.firstName}`,
     body: `Hi ${l.firstName}, thanks for reaching out about energy monitoring at ${l.company}.`,
     status: i === 7 ? 'failed' : 'sent', error: i === 7 ? 'Mailbox unavailable' : undefined, simulated: true, provider: 'simulated',
     scheduledAt: ago(i + 1), sentAt: ago(i + 1), automation: autos[0]._id, lead: l._id,
   }));
-  msgs.push({ channel: 'email', to: leads[3].email, subject: 'A 30-day Harmonica pilot', body: 'Following up on the pilot…', status: 'queued', scheduledAt: new Date(Date.now() + 2 * day), automation: autos[1]._id, lead: leads[3]._id });
+  msgs.push({ firm: H, channel: 'email', to: leads[3].email, subject: 'A 30-day Harmonica pilot', body: 'Following up on the pilot…', status: 'queued', scheduledAt: new Date(Date.now() + 2 * day), automation: autos[1]._id, lead: leads[3]._id });
   await Message.insertMany(msgs);
 
+  await seedOtherCompanies({ CO, U, A });
+
   const counts = {
+    companies: Object.keys(CO).length,
     users: await User.countDocuments(), products: products.length, accounts: Object.keys(A).length,
     contacts: await Contact.countDocuments(), leads: leads.length, deals: deals.length,
     subscriptions: await Subscription.countDocuments(), activities: acts.length, campaigns: campaigns.length, automations: autos.length,
   };
   return { counts, logins: D.users.map((u) => `  ${u.role.padEnd(10)} ${u.email}`) };
+}
+
+/** A few leads and deals for the other companies, so the switcher has something to show. */
+async function seedOtherCompanies({ CO, U, A }) {
+  const sku = async (company, code) => Product.findOne({ firm: company._id, sku: code });
+  const item = async (company, code, quantity = 1) => {
+    const p = await sku(company, code);
+    return { product: p._id, name: p.name, type: p.type, quantity, unitPrice: p.price, billingCycle: p.billingCycle };
+  };
+  const plan = [
+    ['kabani', 'bdm', [
+      ['Sahya Hospital: patient-monitor PCB redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['PCB design', 'MedTech']],
+      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping']],
+      ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot builds']],
+    ]],
+    ['oneiq', 'sales3', [
+      ['Nila Mills: attendance & payroll (MSME)', 'Nila Spinning Mills', 'demo_done', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Payroll']],
+      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance']],
+    ]],
+    ['eventribe', 'bdm2', [
+      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'onboarding', [['ET-SETUP', 1]], ['Workshops']],
+      ['Silver Sands: wellness retreat tickets', 'Silver Sands Resort', 'first_event', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Retreats', 'Paid ticketing']],
+    ]],
+  ];
+  for (const [key, owner, deals] of plan) {
+    const company = CO[key];
+    for (const [name, acc, stage, items, useCases] of deals) {
+      await new Deal({ firm: company._id, name, account: A[acc]._id, stage, owner: U[owner]._id, createdBy: U[owner]._id, useCases,
+        items: await Promise.all(items.map(([code, q]) => item(company, code, q))), expectedCloseDate: new Date(Date.now() + 30 * day),
+        stageHistory: [{ stage, at: new Date(), by: U[owner]._id }] }).save();
+    }
+  }
+  const leads = [
+    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website'],
+    ['kabani', 'bdm', 'Ann', 'R&D Head', 'MediSense Devices', 'Hospitals & healthcare', ['MedTech', 'PCB design'], 'referral'],
+    ['oneiq', 'sales3', 'Suresh', 'HR Manager', 'Kochi Garments', 'Manufacturing', ['Attendance', 'Payroll'], 'website'],
+    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin'],
+    ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Other', ['Meetups', 'Free events'], 'instagram'],
+    ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Other', ['Classes', 'Paid ticketing'], 'whatsapp'],
+  ];
+  for (const [key, owner, firstName, title, company, industry, useCases, source] of leads) {
+    await Lead.create({ firm: CO[key]._id, owner: U[owner]._id, firstName, lastName: 'Demo', title, company, industry, useCases, source, status: 'new', score: 40,
+      email: `${firstName.toLowerCase()}@example.com`, consent: { email: true } });
+  }
 }

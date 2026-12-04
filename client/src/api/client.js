@@ -1,4 +1,10 @@
 const TOKEN_KEY = 'harmonica_crm_token';
+const COMPANY_KEY = 'harmonica_crm_company';
+
+export const companyStore = {
+  get: () => localStorage.getItem(COMPANY_KEY) || 'all',
+  set: (id) => localStorage.setItem(COMPANY_KEY, id),
+};
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -23,7 +29,7 @@ export async function api(path, { method = 'GET', body, params } = {}) {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
   }
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', 'X-Company': companyStore.get() };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });

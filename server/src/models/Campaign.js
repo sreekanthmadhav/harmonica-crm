@@ -4,6 +4,7 @@ import { ObjectId, ownerField, baseOptions } from './common.js';
 
 const campaignSchema = new mongoose.Schema(
   {
+    firm: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     name: { type: String, required: true },
     type: {
       type: String,

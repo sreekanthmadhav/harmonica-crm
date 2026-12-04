@@ -9,12 +9,15 @@ import { RecordDrawer } from '../components/RecordForm.jsx';
 import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, Empty, Modal } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { dealFields } from '../lib/schemas.js';
-import { STAGE_COLOR } from '../lib/constants.js';
+import { stageColor } from '../lib/constants.js';
+import { stagesFor } from '../context/CompanyContext.jsx';
+import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase, personName, dateTime } from '../lib/format.js';
 
 const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
 
 function StageStepper({ deal, stages, onMove, canEdit }) {
+  const color = (k) => stageColor(k, stages);
   const open = stages.filter((s) => !['won', 'lost'].includes(s.key));
   const idx = open.findIndex((s) => s.key === deal.stage);
   const closed = ['won', 'lost'].includes(deal.stage);
@@ -26,7 +29,7 @@ function StageStepper({ deal, stages, onMove, canEdit }) {
         return (
           <button key={s.key} disabled={!canEdit} onClick={() => onMove(s.key)}
             className={`flex-1 min-w-[110px] h-10 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition ${current ? 'text-white' : done ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50'}`}
-            style={current ? { background: STAGE_COLOR[s.key] } : undefined}>
+            style={current ? { background: color(s.key) } : undefined}>
             {done && <Check size={14} />}{s.label}
           </button>
         );
@@ -41,7 +44,7 @@ function StageStepper({ deal, stages, onMove, canEdit }) {
 
 function LineItems({ deal, onSaved, canEdit }) {
   const toast = useToast();
-  const { data: products } = useFetch('/products', { active: true, limit: 200 });
+  const { data: products } = useFetch('/products', { active: true, limit: 500 });
   const [items, setItems] = useState(deal.items || []);
   const [dirty, setDirty] = useState(false);
   useEffect(() => { setItems(deal.items || []); setDirty(false); }, [deal]);
@@ -93,9 +96,9 @@ function LineItems({ deal, onSaved, canEdit }) {
           <Plus size={15} className="text-neutral-400" />
           <select className="input max-w-sm" value="" onChange={(e) => add(e.target.value)}>
             <option value="">Add a product or plan…</option>
-            {['device', 'subscription', 'service'].map((t) => (
+            {['device', 'software', 'subscription', 'service'].map((t) => (
               <optgroup key={t} label={titleCase(t)}>
-                {products?.data?.filter((p) => p.type === t).map((p) => <option key={p._id} value={p._id}>{p.name} · {inr(p.price)}{p.billingCycle !== 'one_time' ? `/${p.billingCycle.replace('ly', '')}` : ''}</option>)}
+                {products?.data?.filter((p) => p.type === t && (!deal.firm || p.firm?._id === deal.firm._id)).map((p) => <option key={p._id} value={p._id}>{p.name} · {inr(p.price)}{p.billingCycle !== 'one_time' ? `/${p.billingCycle.replace('ly', '')}` : ''}</option>)}
               </optgroup>
             ))}
           </select>
@@ -123,14 +126,15 @@ export default function DealDetail() {
   const canEdit = can('deals', 'update');
 
   if (loading && !deal) return <PageLoader />;
-  if (!deal) return <Empty title="Deal not found" />;
+  if (!deal) return <Empty title="Deal not found" hint="It may belong to another company. Check the company switcher at the top." />;
+  const stages = stagesFor(deal.firm, meta);
 
   const move = async (stage, lostReason) => {
     if (stage === deal.stage) return;
     if (stage === 'lost' && !lostReason) { setReason(''); setLost(true); return; }
     try {
       await api.patch(`/deals/${id}/stage`, { stage, lostReason });
-      toast(stage === 'won' ? 'Deal won! Subscriptions and onboarding task created.' : `Moved to ${titleCase(stage)}`);
+      toast(stage === 'won' ? 'Deal won! Subscriptions and onboarding task created.' : `Moved to ${stages.find((x) => x.key === stage)?.label || stage}`);
       reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -140,18 +144,18 @@ export default function DealDetail() {
   return (
     <div>
       <PageHeader back={{ to: '/deals', label: 'Pipeline' }} title={deal.name}
-        subtitle={<>{deal.account && <Link to={`/accounts/${deal.account._id}`} className="hover:underline">{deal.account.name}</Link>}{deal.contact && <> · {personName(deal.contact)}</>}</>}
+        subtitle={<><CompanyTag company={deal.firm} />{deal.firm && ' · '}{deal.account && <Link to={`/accounts/${deal.account._id}`} className="hover:underline">{deal.account.name}</Link>}{deal.contact && <> · {personName(deal.contact)}</>}</>}
         actions={<>
           {can('deals', 'delete') && <button className="btn-ghost" onClick={async () => { if (window.confirm('Delete deal?')) { await api.del(`/deals/${id}`); nav('/deals'); } }}><Trash2 size={15} /></button>}
           {canEdit && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
         </>} />
-      <StageStepper deal={deal} stages={meta.dealStages} onMove={move} canEdit={canEdit} />
+      <StageStepper deal={deal} stages={stages} onMove={move} canEdit={canEdit} />
       {deal.stage === 'lost' && deal.lostReason && <div className="card p-3 mb-4 text-sm !bg-neutral-50">Lost: {deal.lostReason}</div>}
 
       <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
         <div className="space-y-4 min-w-0">
           <LineItems deal={deal} onSaved={reload} canEdit={canEdit} />
-          <Timeline kind="deal" id={id} refs={{ deal: id, account: deal.account?._id, contact: deal.contact?._id }} to={deal.contact} />
+          <Timeline kind="deal" id={id} refs={{ deal: id, account: deal.account?._id, contact: deal.contact?._id, firm: deal.firm?._id }} to={deal.contact} />
         </div>
         <div className="space-y-4">
           <Section title="Deal">
@@ -175,8 +179,8 @@ export default function DealDetail() {
           <Section title="Stage history">
             {[...(deal.stageHistory || [])].reverse().map((h, i) => (
               <div key={i} className="flex items-center gap-2 text-sm py-1.5">
-                <span className="h-2 w-2 rounded-full" style={{ background: STAGE_COLOR[h.stage] }} />
-                <span className="font-medium">{titleCase(h.stage)}</span>
+                <span className="h-2 w-2 rounded-full" style={{ background: stageColor(h.stage, stages) }} />
+                <span className="font-medium">{stages.find((x) => x.key === h.stage)?.label || titleCase(h.stage)}</span>
                 <span className="text-neutral-400 ml-auto text-[12px]">{dateTime(h.at)}</span>
               </div>
             ))}

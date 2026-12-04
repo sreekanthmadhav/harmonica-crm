@@ -17,12 +17,13 @@ const { Message, Subscription } = await import('../src/models/index.js');
 let server;
 let base;
 const tokens = {};
+let harmonicaId = 'all';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function call(role, method, path, body) {
   const res = await fetch(base + path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(tokens[role] ? { Authorization: `Bearer ${tokens[role]}` } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-Company': harmonicaId, ...(tokens[role] ? { Authorization: `Bearer ${tokens[role]}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
@@ -40,6 +41,9 @@ before(async () => {
     assert.equal(r.status, 200, `login ${role}`);
     tokens[role] = r.body.token;
   }
+  harmonicaId = 'all';
+  const cos = (await call('director', 'GET', '/companies')).body.data;
+  harmonicaId = cos.find((c) => c.shortName === 'Harmonica')._id;
 });
 
 after(async () => {
@@ -151,4 +155,30 @@ test('dashboard returns KPIs for each role', async () => {
     assert.equal(r.status, 200, role);
     assert.ok(r.body.kpis && Array.isArray(r.body.pipeline));
   }
+});
+
+test('companies: switcher scopes records, and access is limited per user', async () => {
+  const cos = (await call('director', 'GET', '/companies')).body.data;
+  assert.equal(cos.length, 4);
+  const oneiq = cos.find((c) => c.name === 'OneIQ');
+  const kabani = cos.find((c) => c.name === 'Kabani Tech');
+  const prev = harmonicaId;
+  harmonicaId = oneiq._id;
+  const products = (await call('director', 'GET', '/products?limit=100')).body.data;
+  assert.ok(products.length && products.every((p) => p.firm._id === oneiq._id));
+  const board = (await call('director', 'GET', '/deals/board')).body;
+  assert.deepEqual(board.columns.map((c) => c.key), ['new', 'demo_booked', 'demo_done', 'trial', 'proposal', 'won', 'lost']);
+  // sales (Harmonica only) cannot open OneIQ
+  assert.equal((await call('sales', 'GET', '/leads')).status, 403);
+  // a deal cannot use another company's stage
+  const deal = (await call('director', 'POST', '/deals', { name: 'OneIQ deal' })).body;
+  assert.equal(deal.stage, 'new');
+  assert.equal((await call('director', 'PATCH', `/deals/${deal._id}/stage`, { stage: 'site_survey' })).status, 400);
+  harmonicaId = kabani._id;
+  assert.equal((await call('director', 'GET', `/deals/${deal._id}`)).status, 404);
+  harmonicaId = 'all';
+  assert.equal((await call('director', 'POST', '/leads', { firstName: 'No firm' })).status, 400);
+  const all = (await call('director', 'GET', '/products?limit=500')).body;
+  assert.ok(all.total > products.length);
+  harmonicaId = prev;
 });

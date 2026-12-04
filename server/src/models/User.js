@@ -12,6 +12,8 @@ const userSchema = new mongoose.Schema(
     phone: String,
     territory: String,
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Companies this user works for. Empty = all companies.
+    companies: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Company' }],
     active: { type: Boolean, default: true },
     avatarColor: { type: String, default: '#CC0000' },
     targets: {

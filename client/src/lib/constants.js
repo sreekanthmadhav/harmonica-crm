@@ -7,6 +7,16 @@ export const LEAD_STATUS_STYLE = {
   converted: 'bg-ink text-white border-ink',
 };
 
+const STAGE_PALETTE = ['#94a3b8', '#1e88e5', '#f9a825', '#7c3aed', '#e65100', '#0891b2', '#db2777', '#65a30d'];
+
+/** Colour for a stage: fixed for won/lost, otherwise by its position in the company's pipeline. */
+export function stageColor(key, stages = []) {
+  if (key === 'won') return '#16a34a';
+  if (key === 'lost') return '#9ca3af';
+  const i = stages.findIndex((s) => s.key === key);
+  return STAGE_COLOR[key] && i < 0 ? STAGE_COLOR[key] : STAGE_PALETTE[(i < 0 ? 0 : i) % STAGE_PALETTE.length];
+}
+
 export const STAGE_COLOR = {
   discovery: '#94a3b8',
   site_survey: '#1e88e5',

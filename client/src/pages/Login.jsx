@@ -38,11 +38,11 @@ export default function Login() {
       <div className="hidden lg:flex flex-col justify-between bg-ink text-white p-12 relative overflow-hidden">
         <Logo light />
         <div className="relative z-10 max-w-lg">
-          <div className="kicker !text-brand-500 mb-4">Harmonica Energy · Sales & Marketing</div>
-          <h1 className="text-[44px] leading-[1.05] font-bold tracking-tight">Clarity for every Watt.<br /><span className="text-neutral-500">And every deal.</span></h1>
-          <p className="text-neutral-400 mt-5 text-[15px] leading-relaxed">One place for the team to track every site survey, pilot, proposal and subscription renewal, with WhatsApp and email follow-ups that run on their own.</p>
+          <div className="kicker !text-brand-500 mb-4">Kabani Tech · Harmonica Energy · OneIQ · Eventribe</div>
+          <h1 className="text-[44px] leading-[1.05] font-bold tracking-tight">One CRM for every company.<br /><span className="text-neutral-500">Every product, every deal.</span></h1>
+          <p className="text-neutral-400 mt-5 text-[15px] leading-relaxed">Switch between companies from the top bar. Each has its own products, services and pipeline, with WhatsApp and email follow-ups that run on their own.</p>
           <div className="grid grid-cols-2 gap-3 mt-9">
-            {[[Gauge, 'Pipeline by stage', 'Survey → Pilot → Proposal → Won'], [Radio, 'Device + subscription deals', 'Hardware value and MRR together'], [Activity, 'Automated follow-ups', 'Email, WhatsApp, social'], [Sparkles, 'Role-based access', 'Director, BDM, Sales, Marketing']].map(([Icon, t, s]) => (
+            {[[Gauge, 'Pipeline per company', 'Its own stages for each business'], [Radio, 'Products, plans & services', 'One-time value and MRR together'], [Activity, 'Automated follow-ups', 'Email, WhatsApp, social'], [Sparkles, 'Role & company access', 'Who sees which company']].map(([Icon, t, s]) => (
               <div key={t} className="rounded-xl border border-white/10 bg-white/[.03] p-4">
                 <Icon size={18} className="text-brand-500 mb-2" />
                 <div className="text-sm font-medium">{t}</div>
@@ -52,14 +52,14 @@ export default function Login() {
           </div>
         </div>
         <PhaseWaves className="absolute left-0 right-0 bottom-10 h-24 opacity-70" />
-        <div className="text-[12px] text-neutral-600 relative z-10">© Kabani Tech Pvt Ltd · harmonicaenergy.com</div>
+        <div className="text-[12px] text-neutral-600 relative z-10">© Kabani Tech Pvt Ltd · kabanitech.com</div>
       </div>
 
       <div className="flex items-center justify-center p-6 bg-white">
         <div className="w-full max-w-sm">
           <Logo className="lg:hidden mb-10" />
           <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-          <p className="text-sm text-neutral-500 mt-1">Use your Harmonica work email.</p>
+          <p className="text-sm text-neutral-500 mt-1">Use your work email.</p>
           <form onSubmit={submit} className="mt-7 space-y-4">
             <label className="block"><span className="label">Email</span><input className="input h-10" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required /></label>
             <label className="block"><span className="label">Password</span><input className="input h-10" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>

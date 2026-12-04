@@ -7,6 +7,7 @@ import { notFound } from '../utils/httpError.js';
 import { processDueMessages } from '../automation/worker.js';
 import { CHANNELS } from '../config/pipeline.js';
 import { ROLES } from '../config/roles.js';
+import { resolveCompanyForCreate } from '../middleware/company.js';
 
 const router = Router();
 
@@ -21,7 +22,7 @@ router.get(
   '/',
   authorize('messages', 'read'),
   asyncHandler(async (req, res) => {
-    const filter = await visibleRecordFilter(req.user);
+    const filter = { ...(await visibleRecordFilter(req.user)), ...req.companyFilter };
     for (const k of ['status', 'channel', 'lead', 'contact', 'deal', 'account', 'automation', 'campaign']) {
       if (req.query[k]) filter[k] = req.query[k];
     }
@@ -58,9 +59,10 @@ router.post(
         contact: z.string().optional(),
         account: z.string().optional(),
         deal: z.string().optional(),
+        firm: z.string().optional(),
       })
       .parse(req.body);
-    const msg = await Message.create({ ...input, createdBy: req.user._id, scheduledAt: input.scheduledAt || new Date() });
+    const msg = await Message.create({ ...input, firm: resolveCompanyForCreate(req, input.firm), createdBy: req.user._id, scheduledAt: input.scheduledAt || new Date() });
     if (msg.scheduledAt <= new Date()) await processDueMessages(5);
     res.status(201).json(await Message.findById(msg._id));
   }),
@@ -70,7 +72,7 @@ router.post(
   '/:id/cancel',
   authorize('messages', 'update'),
   asyncHandler(async (req, res) => {
-    const msg = await Message.findOneAndUpdate({ _id: req.params.id, status: 'queued' }, { status: 'cancelled', error: 'Cancelled by user' }, { new: true });
+    const msg = await Message.findOneAndUpdate({ _id: req.params.id, status: 'queued', ...req.companyFilter }, { status: 'cancelled', error: 'Cancelled by user' }, { new: true });
     if (!msg) throw notFound('Queued message');
     res.json(msg);
   }),

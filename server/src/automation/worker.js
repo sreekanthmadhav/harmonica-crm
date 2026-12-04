@@ -32,7 +32,7 @@ export async function checkRenewals(daysAhead = 30) {
   const due = await Subscription.find({
     status: { $in: ['active', 'trial'] },
     renewalDate: { $lte: horizon, $gte: new Date() },
-  }).populate('account');
+  }).populate('account').populate('firm');
   let fired = 0;
   for (const sub of due) {
     if (sub.renewalNotifiedFor && sub.renewalNotifiedFor.getTime() === sub.renewalDate.getTime()) continue;

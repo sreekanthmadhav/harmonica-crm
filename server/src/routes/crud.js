@@ -5,6 +5,7 @@ import { ROLES } from '../config/roles.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
+import { resolveCompanyForCreate } from '../middleware/company.js';
 
 const PROTECTED = ['_id', 'id', 'createdBy', 'createdAt', 'updatedAt', '__v'];
 
@@ -44,16 +45,19 @@ export function makeCrudRouter({
   filterFields = [],
   defaultSort = '-updatedAt',
   ownerScoped = true,
+  companyScoped = true,
   extraFilter,
   router = Router(),
 }) {
-  const scoped = async (user) => (ownerScoped ? scopeFilter(user) : {});
+  const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases' };
+  const pop = companyScoped && !populate.some((p) => p.path === 'firm') ? [...populate, firmPop] : populate;
+  const scoped = async (user, req) => ({ ...(ownerScoped ? await scopeFilter(user) : {}), ...(companyScoped && req ? req.companyFilter : {}) });
 
   router.get(
     '/',
     authorize(resource, 'read'),
     asyncHandler(async (req, res) => {
-      const filter = { ...(await scoped(req.user)) };
+      const filter = { ...(await scoped(req.user, req)) };
       const { q, page = 1, limit = 25, sort = defaultSort } = req.query;
       if (q && searchFields.length) {
         const rx = new RegExp(escapeRegex(String(q)), 'i');
@@ -71,7 +75,7 @@ export function makeCrudRouter({
       const lim = Math.min(Number(limit) || 25, 500);
       const skip = (Math.max(Number(page), 1) - 1) * lim;
       const [data, total] = await Promise.all([
-        Model.find(filter).sort(String(sort)).skip(skip).limit(lim).populate(populate),
+        Model.find(filter).sort(String(sort)).skip(skip).limit(lim).populate(pop),
         Model.countDocuments(filter),
       ]);
       res.json({ data, total, page: Number(page), pages: Math.ceil(total / lim) || 1 });
@@ -83,7 +87,7 @@ export function makeCrudRouter({
     authorize(resource, 'read'),
     asyncHandler(async (req, res) => {
       if (!mongoose.isValidObjectId(req.params.id)) throw notFound();
-      const doc = await Model.findOne({ _id: req.params.id, ...(await scoped(req.user)) }).populate(populate);
+      const doc = await Model.findOne({ _id: req.params.id, ...(await scoped(req.user, req)) }).populate(pop);
       if (!doc) throw notFound();
       res.json(doc);
     }),
@@ -96,9 +100,10 @@ export function makeCrudRouter({
       let body = cleanBody(req.body);
       if (ownerScoped) body = enforceOwner(req.user, body, true);
       else if (Model.schema.path('owner') && !body.owner) body.owner = req.user._id;
+      if (companyScoped) body.firm = resolveCompanyForCreate(req, body.firm);
       const doc = new Model({ ...body, createdBy: req.user._id });
       await doc.save();
-      await doc.populate(populate);
+      await doc.populate(pop);
       if (kind) emit(`${kind}.created`, { kind, record: doc, user: req.user });
       res.status(201).json(doc);
     }),
@@ -108,14 +113,15 @@ export function makeCrudRouter({
     '/:id',
     authorize(resource, 'update'),
     asyncHandler(async (req, res) => {
-      const doc = await Model.findOne({ _id: req.params.id, ...(await scoped(req.user)) });
+      const doc = await Model.findOne({ _id: req.params.id, ...(await scoped(req.user, req)) });
       if (!doc) throw notFound();
       let body = cleanBody(req.body);
       if (ownerScoped) body = enforceOwner(req.user, body, false);
+      if (companyScoped && body.firm) body.firm = resolveCompanyForCreate(req, body.firm);
       const before = doc.toObject();
       doc.set(body);
       await doc.save();
-      await doc.populate(populate);
+      await doc.populate(pop);
       if (kind) {
         emit(`${kind}.updated`, { kind, record: doc, before, user: req.user });
         if ('status' in body && before.status !== doc.status) {
@@ -130,7 +136,7 @@ export function makeCrudRouter({
     '/:id',
     authorize(resource, 'delete'),
     asyncHandler(async (req, res) => {
-      const doc = await Model.findOneAndDelete({ _id: req.params.id, ...(await scoped(req.user)) });
+      const doc = await Model.findOneAndDelete({ _id: req.params.id, ...(await scoped(req.user, req)) });
       if (!doc) throw notFound();
       res.json({ ok: true });
     }),

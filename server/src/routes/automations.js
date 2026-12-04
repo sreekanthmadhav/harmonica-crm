@@ -16,7 +16,7 @@ router.post(
   '/:id/run',
   authorize('automations', 'update'),
   asyncHandler(async (req, res) => {
-    const automation = await Automation.findById(req.params.id);
+    const automation = await Automation.findOne({ _id: req.params.id, ...req.companyFilter });
     if (!automation) throw notFound('Automation');
     const { recordId } = req.body || {};
     const kind = automation.trigger.event.split('.')[0];

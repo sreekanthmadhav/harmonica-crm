@@ -10,6 +10,20 @@ client/  React 18 + Vite + Tailwind  ──/api──▶  server/  Express + Mon
                                                           └─ integrations/index.js ─▶ adapters (email, WhatsApp, SMS, LinkedIn, Facebook…)
 ```
 
+## Companies (multi-company)
+
+* `companies` holds each business in the group: name, domain, brand colour, logo, pipeline stages, use cases.
+* Company-owned records carry a `firm` field (leads keep `company` for the prospect's own company name):
+  leads, deals, products, subscriptions, campaigns, automations, activities, messages.
+* Accounts and contacts are a shared customer master (no `firm`).
+* The client sends `X-Company: <id>` or `all`. `middleware/company.js` checks the user may access it and sets
+  `req.companyFilter`, which `routes/crud.js` and the custom routes merge into every query. New records go to the
+  selected company; in *All companies* view the form asks which company.
+* Directors and admins see every company; other users see the companies listed on their user record (empty = all).
+* Deal stages come from the deal's company (`stagesOf(company)` adds Won/Lost). The board needs one company selected;
+  the list view and dashboard work across companies.
+* Automations only fire for records of their own company.
+
 ## Data model
 
 | Collection | What it holds | Notes |

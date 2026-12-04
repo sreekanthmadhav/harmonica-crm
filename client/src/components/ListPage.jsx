@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Download } from 'lucide-react';
 import { useFetch, useDebounced } from '../api/hooks.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
+import { CompanyTag } from './CompanySwitcher.jsx';
 import { RecordDrawer } from './RecordForm.jsx';
 import { Empty, PageHeader, Pager, Spinner } from './ui.jsx';
 
@@ -19,9 +21,11 @@ function toCsv(rows, columns) {
  */
 export default function ListPage({
   title, subtitle, kicker, endpoint, resource, columns, fields, linkTo, filters, defaultParams = {},
-  createLabel = 'New', defaults, transform, headerExtra, emptyHint, rowClass,
+  createLabel = 'New', defaults, transform, headerExtra, emptyHint, rowClass, companyColumn = true,
 }) {
   const { can } = useAuth();
+  const { isAll, company } = useCompany();
+  if (isAll && companyColumn) columns = [{ key: 'firm', label: 'Company', render: (r) => <CompanyTag company={r.firm} />, csv: (r) => r.firm?.name }, ...columns];
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -45,7 +49,7 @@ export default function ListPage({
     <div>
       <PageHeader
         title={title}
-        subtitle={subtitle}
+        subtitle={company ? <>{company.name} · {subtitle}</> : subtitle}
         kicker={kicker}
         actions={
           <>

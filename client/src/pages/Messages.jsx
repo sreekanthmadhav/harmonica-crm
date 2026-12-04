@@ -4,6 +4,7 @@ import { Send, Bot, Megaphone, Mail, MessageCircle, XCircle, ArrowDownLeft } fro
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { Badge, Empty, Field, FilterChips, Modal, PageHeader, PageLoader, Pager } from '../components/ui.jsx';
 import { MSG_STATUS_STYLE } from '../lib/constants.js';
@@ -11,6 +12,7 @@ import { dateTime, relative, titleCase, personName } from '../lib/format.js';
 
 export default function Messages() {
   const { can } = useAuth();
+  const { isAll, companies } = useCompany();
   const toast = useToast();
   const [status, setStatus] = useState('');
   const [channel, setChannel] = useState('');
@@ -70,13 +72,14 @@ export default function Messages() {
         }) : <Empty title="No messages" hint="Automations and campaigns will fill this up." />}
         <Pager page={data?.page || 1} pages={data?.pages || 1} total={data?.total} onPage={setPage} />
       </div>
-      <Modal open={Boolean(compose)} onClose={() => setCompose(null)} title="Compose message" width="max-w-lg" footer={<><button className="btn-outline" onClick={() => setCompose(null)}>Cancel</button><button className="btn-primary" disabled={!compose?.to || !compose?.body} onClick={send}><Send size={14} /> Send</button></>}>
+      <Modal open={Boolean(compose)} onClose={() => setCompose(null)} title="Compose message" width="max-w-lg" footer={<><button className="btn-outline" onClick={() => setCompose(null)}>Cancel</button><button className="btn-primary" disabled={!compose?.to || !compose?.body || (isAll && !compose?.firm)} onClick={send}><Send size={14} /> Send</button></>}>
         {compose && (
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-3">
               <Field label="Channel"><select className="input" value={compose.channel} onChange={(e) => setCompose({ ...compose, channel: e.target.value })}>{['email', 'whatsapp', 'sms'].map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</select></Field>
               <Field label="To" className="col-span-2"><input className="input" value={compose.to} onChange={(e) => setCompose({ ...compose, to: e.target.value })} placeholder={compose.channel === 'email' ? 'name@company.com' : '+91…'} /></Field>
             </div>
+            {isAll && <Field label="From company"><select className="input" value={compose.firm || ''} onChange={(e) => setCompose({ ...compose, firm: e.target.value })}><option value="">Pick a company…</option>{companies.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}</select></Field>}
             {compose.channel === 'email' && <Field label="Subject"><input className="input" value={compose.subject} onChange={(e) => setCompose({ ...compose, subject: e.target.value })} /></Field>}
             <Field label="Message"><textarea className="input" rows={6} value={compose.body} onChange={(e) => setCompose({ ...compose, body: e.target.value })} /></Field>
           </div>

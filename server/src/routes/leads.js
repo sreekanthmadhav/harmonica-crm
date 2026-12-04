@@ -16,7 +16,7 @@ router.post(
   '/:id/convert',
   authorize('leads', 'convert'),
   asyncHandler(async (req, res) => {
-    const lead = await Lead.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)) });
+    const lead = await Lead.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
     if (!lead) throw notFound('Lead');
     if (lead.status === 'converted') throw badRequest('This lead is already converted');
     const { createDeal = true, dealName, accountId } = req.body || {};
@@ -53,6 +53,7 @@ router.post(
     let deal = null;
     if (createDeal) {
       deal = await Deal.create({
+        firm: lead.firm,
         name: dealName || `${account.name}: ${lead.useCases?.[0] || 'Energy monitoring'}`,
         account: account._id,
         contact: contact._id,

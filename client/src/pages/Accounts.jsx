@@ -13,8 +13,9 @@ export default function Accounts() {
     <ListPage
       title="Accounts"
       kicker="Sell"
-      subtitle="Companies, campuses and utilities you sell to, with their sites"
+      subtitle="Customer companies shared by every company in the group, with their sites"
       endpoint="/accounts"
+      companyColumn={false}
       resource="accounts"
       createLabel="New account"
       fields={accountFields}

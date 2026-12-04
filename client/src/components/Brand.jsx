@@ -6,8 +6,8 @@ export function Logo({ light = false, className = '' }) {
         <path d="M4 16c3-7 5-7 8 0s5 7 8 0 5-7 8 0" fill="none" stroke="#CC0000" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <div className="leading-none">
-        <div className={`font-bold tracking-tight text-[16px] ${light ? 'text-white' : 'text-ink'}`}>Harmonica</div>
-        <div className={`text-[10px] tracking-[.18em] uppercase mt-0.5 ${light ? 'text-neutral-400' : 'text-neutral-500'}`}>CRM</div>
+        <div className={`font-bold tracking-tight text-[16px] ${light ? 'text-white' : 'text-ink'}`}>Kabani</div>
+        <div className={`text-[10px] tracking-[.18em] uppercase mt-0.5 ${light ? 'text-neutral-400' : 'text-neutral-500'}`}>Group CRM</div>
       </div>
     </div>
   );

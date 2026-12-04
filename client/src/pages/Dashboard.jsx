@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Kpi } from '../components/Kpi.jsx';
 import { Avatar, Badge, Empty, PageHeader, PageLoader, Section, FilterChips } from '../components/ui.jsx';
 import { inr, num, date, relative, titleCase, pctChange, personName } from '../lib/format.js';
-import { STAGE_COLOR, SUB_STATUS_STYLE } from '../lib/constants.js';
+import { stageColor, SUB_STATUS_STYLE } from '../lib/constants.js';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { ACTIVITY_ICON } from '../components/Timeline.jsx';
 
 const axis = { fontSize: 11, fill: '#737373' };
@@ -48,6 +49,7 @@ function BarList({ rows, valueKey, labelKey, format = num, color = '#111' }) {
 
 export default function Dashboard() {
   const { user, session, can } = useAuth();
+  const { company } = useCompany();
   const scope = session?.role?.scope;
   const [mine, setMine] = useState('');
   const { data, loading } = useFetch('/dashboard', { owner: mine });
@@ -61,7 +63,7 @@ export default function Dashboard() {
       <PageHeader
         kicker={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
         title={`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${user.name.split(' ')[0]}`}
-        subtitle={scope === 'all' ? 'Company-wide view' : scope === 'team' ? 'You and your team' : 'Your pipeline'}
+        subtitle={`${company ? company.name : 'All companies'} · ${scope === 'all' ? 'everyone' : scope === 'team' ? 'you and your team' : 'your pipeline'}`}
         actions={scope !== 'own' && <FilterChips value={mine} onChange={setMine} allLabel={scope === 'team' ? 'My team' : 'Everyone'} options={[{ value: 'me', label: 'Only mine' }]} />}
       />
 
@@ -72,14 +74,14 @@ export default function Dashboard() {
         <Kpi label="New leads this month" value={num(k.newLeads)} delta={pctChange(k.newLeads, k.newLeadsLastMonth)} sub={`${k.leadConversionRate}% of all leads converted`} icon={Users2} />
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-        <Kpi label="Devices on subscription" value={num(k.devicesUnderSubscription)} sub="Gateways, meters & nodes billed" icon={Cpu} />
+        <Kpi label="Units on subscription" value={num(k.devicesUnderSubscription)} sub="Devices, seats & sites billed" icon={Cpu} />
         <Kpi label="Win rate (90 days)" value={`${k.winRate}%`} sub="Won ÷ (won + lost)" icon={Trophy} />
         <Kpi label="Overdue follow-ups" value={num(k.overdueTasks)} sub={k.overdueTasks ? 'Need attention today' : 'All caught up'} icon={Clock} />
         <Kpi label="Renewals in 60 days" value={num(data.renewals.length)} sub={inr(data.renewals.reduce((a, r) => a + r.mrr * 12, 0), { compact: true }) + ' ARR at stake'} icon={AlertTriangle} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4 mt-4">
-        <Section title="Open pipeline by stage" className="lg:col-span-2" action={<Link to="/deals" className="text-[12px] text-neutral-500 hover:text-ink inline-flex items-center gap-1">Open board <ArrowRight size={12} /></Link>}>
+        <Section title={data.groupedBy === 'company' ? 'Open pipeline by company' : 'Open pipeline by stage'} className="lg:col-span-2" action={<Link to="/deals" className="text-[12px] text-neutral-500 hover:text-ink inline-flex items-center gap-1">Open board <ArrowRight size={12} /></Link>}>
           <div className="h-[260px]">
             <ResponsiveContainer>
               <BarChart data={data.pipeline} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -88,12 +90,12 @@ export default function Dashboard() {
                 <YAxis tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => inr(v, { compact: true })} width={56} />
                 <Tooltip content={<ChartTip />} cursor={{ fill: '#fafafa' }} />
                 <Bar dataKey="value" name="Pipeline value" radius={[4, 4, 0, 0]}>
-                  {data.pipeline.map((p) => <Cell key={p.stage} fill={STAGE_COLOR[p.stage]} />)}
+                  {data.pipeline.map((p) => <Cell key={p.stage} fill={p.color || stageColor(p.stage, data.pipeline.map((x) => ({ key: x.stage })))} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="grid grid-cols-5 gap-2 mt-2">
+          <div className="grid gap-2 mt-2" style={{ gridTemplateColumns: `repeat(${data.pipeline.length || 1}, minmax(0, 1fr))` }}>
             {data.pipeline.map((p) => (
               <div key={p.stage} className="text-center">
                 <div className="text-[12px] text-neutral-500">{p.count} deals</div>
