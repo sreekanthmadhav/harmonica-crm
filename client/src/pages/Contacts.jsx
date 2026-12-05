@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import ListPage from '../components/ListPage.jsx';
+import { ImportPeople } from '../components/ImportPeople.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { contactFields } from '../lib/schemas.js';
 import { OwnerCell, Badge } from '../components/ui.jsx';
 import { titleCase } from '../lib/format.js';
-import { Mail, MessageCircle } from 'lucide-react';
+import { Mail, MessageCircle, Upload } from 'lucide-react';
 
 export default function Contacts() {
+  const { can } = useAuth();
+  const [importing, setImporting] = useState(null);
   return (
+    <>
     <ListPage
+      extraActions={(reload) => can('contacts', 'create') && <button className="btn-outline" onClick={() => setImporting(() => reload)}><Upload size={15} /> Import</button>}
       title="Contacts"
       kicker="Sell"
       subtitle="Decision makers, engineers and champions at your accounts"
@@ -28,5 +35,7 @@ export default function Contacts() {
         { key: 'owner', label: 'Owner', render: (r) => <OwnerCell user={r.owner} />, csv: (r) => r.owner?.name },
       ]}
     />
+    {importing && <ImportPeople mode="contacts" onClose={() => setImporting(null)} onDone={importing} />}
+    </>
   );
 }

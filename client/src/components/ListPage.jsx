@@ -21,7 +21,7 @@ function toCsv(rows, columns) {
  */
 export default function ListPage({
   title, subtitle, kicker, endpoint, resource, columns, fields, linkTo, filters, defaultParams = {},
-  createLabel = 'New', defaults, transform, headerExtra, emptyHint, rowClass, companyColumn = true,
+  createLabel = 'New', defaults, transform, headerExtra, extraActions, emptyHint, rowClass, companyColumn = true,
 }) {
   const { can } = useAuth();
   const { isAll, company } = useCompany();
@@ -53,6 +53,7 @@ export default function ListPage({
         kicker={kicker}
         actions={
           <>
+            {extraActions?.(reload)}
             {can(resource, 'export') && <button className="btn-outline" onClick={exportCsv}><Download size={15} /> Export</button>}
             {fields && can(resource, 'create') && <button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} /> {createLabel}</button>}
           </>

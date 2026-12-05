@@ -402,6 +402,63 @@ test('sample data: ten customers load once, show the full journey, and remove cl
   assert.equal(await Deal.countDocuments({ tags: 'sample' }), 0);
 });
 
+test('import: contacts are matched or created with accounts; leads get the returning-customer check; dry run saves nothing', async () => {
+  const rows = [
+    { firstName: 'Imani', lastName: 'Kurian', email: 'imani@importco.test', phone: '+91 90000 55501', company: 'ImportCo Fabricators', decisionRole: 'Decision maker', tags: 'expo; 2026' },
+    { fullName: 'Joseph Mathew', email: 'joseph@importco.test', company: 'importco fabricators', decisionRole: 'Engineer' },
+    { firstName: 'Imani', email: 'IMANI@importco.test' },
+    { lastName: 'Nofirst', email: 'x@importco.test' },
+    { firstName: 'Bad', email: 'not-an-email' },
+  ];
+  const dry = (await call('director', 'POST', '/import/contacts', { rows, dryRun: true })).body;
+  assert.equal(dry.created, 2);
+  assert.equal(dry.accountsCreated, 1);
+  assert.equal(dry.failed, 2);
+  assert.equal(await mongoose.connection.db.collection('contacts').countDocuments({ email: /importco/ }), 0);
+
+  const real = (await call('director', 'POST', '/import/contacts', { rows })).body;
+  assert.equal(real.created, 2);
+  const people = await mongoose.connection.db.collection('contacts').find({ email: /importco/ }).toArray();
+  assert.equal(people.length, 2);
+  assert.equal(String(people[0].account), String(people[1].account), 'one account for both');
+  assert.equal(people.find((p) => p.firstName === 'Imani').decisionRole, 'economic_buyer');
+  assert.deepEqual(people.find((p) => p.firstName === 'Imani').tags, ['expo', '2026', 'imported']);
+  // Skip mode leaves existing people alone; no new accounts when that is switched off.
+  const skip = (await call('director', 'POST', '/import/contacts', { rows: [{ firstName: 'Imani', email: 'imani@importco.test', department: 'Ops' }, { firstName: 'Lone', email: 'lone@importco.test', company: 'Brand New Co Ltd' }], onExisting: 'skip', createAccounts: false })).body;
+  assert.equal(skip.unchanged, 1);
+  assert.equal(skip.accountsCreated, 0);
+  assert.equal((await mongoose.connection.db.collection('accounts').countDocuments({ name: 'Brand New Co Ltd' })), 0);
+
+  // Importing the same file again creates nobody; new details fill empty fields.
+  const again = (await call('director', 'POST', '/import/contacts', { rows: [{ firstName: 'Imani', email: 'imani@importco.test', title: 'MD' }] })).body;
+  assert.equal(again.created, 0);
+  assert.equal(again.updated, 1);
+  // A sales executive cannot change a contact owned by someone outside their team.
+  const blocked = (await call('sales', 'POST', '/import/contacts', { rows: [{ firstName: 'Imani', email: 'imani@importco.test', linkedin: 'x' }] })).body;
+  assert.equal(blocked.unchanged, 1);
+
+  // Sales cannot import contacts for other owners.
+  const own = (await call('sales', 'POST', '/import/contacts', { rows: [{ firstName: 'Own', email: 'own@importco.test', ownerEmail: 'director@harmonica.local' }] })).body;
+  assert.equal(own.created, 1);
+
+  // Leads: a known contact comes back as a returning customer; a repeat is skipped.
+  const leadRows = [
+    { firstName: 'Imani', email: 'imani@importco.test', source: 'Expo / trade show', interestedIn: 'Energy monitoring; Demand control' },
+    { firstName: 'Brand', lastName: 'New', email: 'new@leadimport.test', source: 'Nowhere' },
+  ];
+  const r1 = (await call('director', 'POST', '/import/leads', { rows: leadRows, firm: harmonicaId, source: 'expo' })).body;
+  assert.equal(r1.created, 2);
+  assert.equal(r1.returning, 1);
+  const lead = await Lead.findOne({ email: 'imani@importco.test' }).lean();
+  assert.equal(lead.returning, true);
+  assert.equal(lead.source, 'expo');
+  assert.deepEqual(lead.useCases, ['Energy monitoring', 'Demand control']);
+  assert.equal((await Lead.findOne({ email: 'new@leadimport.test' }).lean()).source, 'expo', 'unknown source falls back to the chosen one');
+  const r2 = (await call('director', 'POST', '/import/leads', { rows: leadRows, firm: harmonicaId })).body;
+  assert.equal(r2.created, 0);
+  assert.equal(r2.duplicates, 2);
+});
+
 // Keep last: it removes and re-adds a company.
 test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
   const before = await Company.countDocuments();

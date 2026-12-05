@@ -6,7 +6,9 @@ import { LEAD_STATUS_STYLE } from '../lib/constants.js';
 import { inr, titleCase, relative } from '../lib/format.js';
 import { useFetch } from '../api/hooks.js';
 import { useCompany } from '../context/CompanyContext.jsx';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { ImportPeople } from '../components/ImportPeople.jsx';
 
 export function ReturningBadge() {
   return <Badge className="bg-red-50 text-brand-700 border-red-200 gap-1"><RotateCcw size={11} />Returning</Badge>;
@@ -28,8 +30,11 @@ export default function Leads() {
   const { personas, personaName, isAll, company } = useCompany();
   const sources = company?.leadSources?.length ? company.leadSources : meta?.leadSources || [];
   const track = company?.fields?.lead?.find((f) => f.key === 'track');
+  const [importing, setImporting] = useState(null);
   return (
+    <>
     <ListPage
+      extraActions={(reload) => can('leads', 'create') && <button className="btn-outline" onClick={() => setImporting(() => reload)}><Upload size={15} /> Import</button>}
       title={company?.terms?.leads || 'Leads'}
       kicker="Sell"
       subtitle={company ? `Every ${(company.terms?.lead || 'lead').toLowerCase()} for ${company.name}, from every source` : 'Every enquiry across the group, from every source'}
@@ -62,5 +67,7 @@ export default function Leads() {
         { key: 'phone', label: 'Phone', className: 'hidden', csv: (r) => r.phone, render: () => null },
       ]}
     />
+    {importing && <ImportPeople mode="leads" onClose={() => setImporting(null)} onDone={importing} />}
+    </>
   );
 }

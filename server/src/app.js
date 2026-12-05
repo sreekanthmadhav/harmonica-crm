@@ -24,13 +24,14 @@ import miscRoutes from './routes/misc.js';
 import attentionRoutes from './routes/attention.js';
 import scriptRoutes from './routes/scripts.js';
 import sampleRoutes from './routes/sample.js';
+import importRoutes from './routes/import.js';
 
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cors({ origin: env.clientOrigin.split(','), credentials: true }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '5mb' }));
   if (env.nodeEnv === 'development') app.use(morgan('dev'));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'harmonica-crm', time: new Date() }));
@@ -57,6 +58,7 @@ export function createApp() {
   api.use('/attention', attentionRoutes);
   api.use('/scripts', scriptRoutes);
   api.use('/sample-data', sampleRoutes);
+  api.use('/import', importRoutes);
   api.use('/', miscRoutes);
   app.use('/api', api);
   app.use('/api', notFoundHandler);

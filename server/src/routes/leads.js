@@ -110,7 +110,7 @@ router.post(
 );
 
 /** Returning customers: flag the lead, route it to the account owner, and give it a fast, high-priority follow-up. */
-async function beforeCreate(body, req) {
+export async function beforeCreate(body, req) {
   const match = await matchExistingCustomer(body);
   if (match?.account) {
     body.returning = true;
@@ -125,7 +125,7 @@ async function beforeCreate(body, req) {
   return body;
 }
 
-async function afterCreate(lead) {
+export async function afterCreate(lead) {
   if (!lead.returning) return;
   const acc = await Account.findById(lead.existingAccount).select('name tier');
   await Activity.create({

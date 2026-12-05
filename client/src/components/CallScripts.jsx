@@ -315,7 +315,7 @@ export function ScriptHistory({ script, onClose, onChanged }) {
           )}
         </div>
       )}
-      {editing && <ScriptEditor base={editing} onClose={() => setEditing(null)} onSaved={() => { load(); onChanged?.(); }} />}
+      {editing && <ScriptEditor base={editing} onClose={() => setEditing(null)} onSaved={(out) => { if (out?._id) setView(out); load(); onChanged?.(); }} />}
     </Drawer>
   );
 }
