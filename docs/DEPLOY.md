@@ -25,7 +25,7 @@ Both need a MongoDB database online. MongoDB Atlas has a free tier.
 ### 2. App: Vercel (about 10 minutes)
 1. Sign in at https://vercel.com with GitHub. Allow Vercel to see the private `harmonica-crm` repository.
 2. **Add New > Project**, import `harmonica-crm`. Framework preset: **Other**. Leave the build settings as they are: they
-   come from `vercel.json` (install `npm ci`, build `npm run build`, output `client/dist`).
+   come from `vercel.json` (install `npm ci`, build `npm run build`, output `dist`, a copy of `client/dist`).
 3. Add these **Environment Variables** before the first deploy:
 
    | Name | Value |
