@@ -12,6 +12,7 @@
     "reset": "node --env-file-if-exists=../.env src/seed/reset.js"
   },
   "dependencies": {
+    "@vercel/functions": "^3.12.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "express": "^4.21.2",

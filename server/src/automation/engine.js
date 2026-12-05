@@ -1,5 +1,5 @@
 import { Automation, Message, Activity, Contact, Lead, Account } from '../models/index.js';
-import { events } from '../services/events.js';
+import { events, track } from '../services/events.js';
 import { renderTemplate } from '../utils/template.js';
 import { TRIGGER_EVENTS } from '../models/Automation.js';
 
@@ -128,7 +128,7 @@ export async function cancelPendingFor({ lead, contact }) {
 export function registerAutomationListeners() {
   for (const event of TRIGGER_EVENTS) {
     events.on(event, (payload) => {
-      handleEvent(event, payload).catch((err) => console.error('automation error', err));
+      track(handleEvent(event, payload).catch((err) => console.error('automation error', err)));
     });
   }
 }

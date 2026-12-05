@@ -25,6 +25,7 @@ import attentionRoutes from './routes/attention.js';
 import scriptRoutes from './routes/scripts.js';
 import sampleRoutes from './routes/sample.js';
 import importRoutes from './routes/import.js';
+import cronRoutes from './routes/cron.js';
 
 export function createApp() {
   const app = express();
@@ -37,6 +38,7 @@ export function createApp() {
   app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'harmonica-crm', time: new Date() }));
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/cron', cronRoutes); // its own secret, for scheduled jobs on serverless hosting
   app.use('/api/integrations', integrationRoutes); // has its own auth (webhooks are public)
 
   const api = express.Router();

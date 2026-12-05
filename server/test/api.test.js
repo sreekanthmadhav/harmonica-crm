@@ -459,6 +459,18 @@ test('import: contacts are matched or created with accounts; leads get the retur
   assert.equal(r2.duplicates, 2);
 });
 
+test('scheduled jobs endpoint needs the cron secret', async () => {
+  const saved = process.env.CRON_SECRET;
+  delete process.env.CRON_SECRET;
+  assert.equal((await fetch(`${base}/cron/tick`)).status, 503);
+  process.env.CRON_SECRET = 'test-cron';
+  assert.equal((await fetch(`${base}/cron/tick`)).status, 401);
+  const ok = await fetch(`${base}/cron/tick?tiers=false`, { headers: { Authorization: 'Bearer test-cron' } });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).ok, true);
+  if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
+});
+
 // Keep last: it removes and re-adds a company.
 test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
   const before = await Company.countDocuments();

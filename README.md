@@ -45,6 +45,10 @@ Developers: start with [docs/DEVELOPER_HANDOVER.md](docs/DEVELOPER_HANDOVER.md).
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model, access control, automation engine and how to add
 a new integration.
 
+## Putting it online
+
+Vercel + MongoDB Atlas or Render: see [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Quick start (Docker)
 
 ```bash
