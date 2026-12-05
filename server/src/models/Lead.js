@@ -13,6 +13,8 @@ const leadSchema = new mongoose.Schema(
     phone: String,
     whatsapp: String,
     persona: { type: String, index: true },
+    // Company-specific answers (fields defined in Company.fields.lead), e.g. ideaStage, wageCycle, nextEventDate.
+    details: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     industry: String,
     useCases: [String],
     source: { type: String, enum: LEAD_SOURCES, default: 'website' },

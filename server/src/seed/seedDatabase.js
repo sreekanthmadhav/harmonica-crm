@@ -159,49 +159,63 @@ async function seedOtherCompanies({ CO, U, A, C }) {
     const p = await sku(company, code);
     return { product: p._id, name: p.name, type: p.type, quantity, unitPrice: p.price, billingCycle: p.billingCycle };
   };
+  // [name, account, stage, items, useCases, persona, details, delivery stage if won]
   const plan = [
     ['kabani', 'bdm', [
-      ['Sahya Hospital: patient-monitor PCB redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['PCB design', 'MedTech'], 'medtech_innovator'],
-      ['Coastal Seafoods: cold-chain logger prototype', 'Coastal Seafoods Exports', 'scoping', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded systems & firmware', 'Prototyping'], 'msme_product_owner'],
-      ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot builds'], 'rnd_lead'],
-      ['Malabar Cold Chain: custom door-sensor design', 'Malabar Cold Chain Pvt Ltd', 'won', [['KT-SVC-DESIGN', 1]], ['Product design', 'IoT'], 'msme_product_owner'],
+      ['Sahya Hospital: patient-monitor redesign', 'Sahya Multispeciality Hospital', 'proposal', [['KT-SVC-PCB', 1], ['KT-SVC-PROTO', 1]], ['Electronics & PCB design', 'Prototyping'], 'medtech_innovator', { phase: 'Prototype', engagement: 'Milestone-based', milestones: 3, advancePct: 30 }],
+      ['Coastal Seafoods: cold-chain logger', 'Coastal Seafoods Exports', 'feasibility', [['KT-SVC-EMBED', 1], ['KT-SVC-PROTO', 1]], ['Embedded firmware', 'Prototyping'], 'msme_owner', { phase: 'Feasibility study', engagement: 'Fixed-price phase' }],
+      ['Sri Kaveri: test-rig controller pilot batch', 'Sri Kaveri Auto Components', 'negotiation', [['KT-SVC-PILOT', 1], ['KT-SVC-DFM', 1]], ['Pilot batch', 'Production-ready design (DFM)'], 'corporate_rnd', { phase: 'Pilot batch', engagement: 'Milestone-based', milestones: 4, advancePct: 40 }],
+      ['Malabar Cold Chain: smart door sensor', 'Malabar Cold Chain Pvt Ltd', 'won', [['KT-SVC-DESIGN', 1]], ['Product design', 'Electronics & PCB design'], 'msme_owner', { phase: 'Prototype', engagement: 'Milestone-based', milestones: 3, nextPhaseValue: 450000 }, 'validation'],
     ]],
     ['oneiq', 'sales3', [
-      ['Nila Mills: attendance & payroll (MSME)', 'Nila Spinning Mills', 'demo_done', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Payroll'], 'msme_owner'],
-      ['Tech Meadows: OneIQ custom plan', 'Tech Meadows IT Park', 'proposal', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & tasks', 'Attendance'], 'multi_site_manager'],
+      ['Nila Mills: attendance & weekly payroll', 'Nila Spinning Mills', 'demo', [['OQ-MSME-Y1', 1], ['OQ-AT100', 3], ['OQ-ONBOARD', 1]], ['Attendance', 'Weekly-wage payroll', 'Fingerprint + RFID device'], 'msme_owner', { track: 'HR & payroll (MSME)', employees: 620, device: 'Fingerprint + RFID (combined)', deviceCount: 3 }],
+      ['Tech Meadows: HR + projects', 'Tech Meadows IT Park', 'quote', [['OQ-CUSTOM', 1], ['OQ-ONBOARD', 1]], ['Projects & Kanban', 'Automated stand-ups', 'Attendance'], 'startup_founder', { track: 'HR + projects (startups & teams)', employees: 45, device: 'RFID card', deviceCount: 1 }],
     ]],
     ['eventribe', 'bdm2', [
-      ['Periyar Institute: workshop series ticketing', 'Periyar Institute of Technology', 'won', [['ET-SETUP', 1]], ['Workshops'], 'trainer'],
-      ['Silver Sands: wellness retreat tickets', 'Silver Sands Resort', 'first_event', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Retreats', 'Paid ticketing'], 'retreat_organiser'],
+      ['Periyar Institute: Robotics workshop', 'Periyar Institute of Technology', 'won', [['ET-SETUP', 1]], ['Event page', 'Paid tickets', 'Check-in at the door'], 'college_organiser', { eventDate: new Date(Date.now() - 20 * day), city: 'Aluva', capacity: 120, ticketPrice: 499, ticketsSold: 112, checkedIn: 104 }, 'report'],
+      ['Silver Sands: wellness retreat', 'Silver Sands Resort', 'selling', [['ET-PAID', 1], ['ET-SETUP', 1]], ['Event page', 'Paid tickets', 'Listed for discovery'], 'business_organiser', { eventDate: new Date(Date.now() + 18 * day), city: 'Kovalam', capacity: 40, ticketPrice: 6500, ticketsSold: 22, listedForDiscovery: true }],
     ]],
   ];
   for (const [key, owner, deals] of plan) {
     const company = CO[key];
-    for (const [name, acc, stage, items, useCases, persona] of deals) {
-      await new Deal({ firm: company._id, name, account: A[acc]._id, stage, persona, owner: U[owner]._id, createdBy: U[owner]._id, useCases,
+    for (const [name, acc, stage, items, useCases, persona, details, delivery] of deals) {
+      await new Deal({ firm: company._id, name, account: A[acc]._id, stage, persona, details, owner: U[owner]._id, createdBy: U[owner]._id, useCases,
         wonAt: stage === 'won' ? ago(45) : undefined,
+        delivery: delivery ? { stage: delivery, history: [{ stage: delivery, at: ago(5), by: U[owner]._id }] } : undefined,
         items: await Promise.all(items.map(([code, q]) => item(company, code, q))), expectedCloseDate: new Date(Date.now() + 30 * day),
         stageHistory: [{ stage, at: new Date(), by: U[owner]._id }] }).save();
     }
   }
+  // [company, owner, first name, title, their company, industry, interested in, source, persona, details]
   const leads = [
-    ['kabani', 'bdm', 'Ramesh', 'Startup founder', 'Voltwise Mobility', 'Manufacturing', ['Product design', 'Embedded systems & firmware'], 'website', 'hardware_founder'],
-    ['kabani', 'bdm', 'Ann', 'R&D Head', 'MediSense Devices', 'Hospitals & healthcare', ['MedTech', 'PCB design'], 'referral', 'medtech_innovator'],
-    ['oneiq', 'sales3', 'Suresh', 'HR Manager', 'Kochi Garments', 'Manufacturing', ['Attendance', 'Payroll'], 'website', 'hr_admin'],
-    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Other', ['Projects & tasks', 'Daily standups'], 'linkedin', 'startup_ops'],
-    ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Other', ['Meetups', 'Free events'], 'instagram', 'community_organiser'],
-    ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Other', ['Classes', 'Paid ticketing'], 'whatsapp', 'workshop_host'],
+    ['kabani', 'bdm', 'Ramesh', 'Founder', 'Voltwise Mobility', 'EV & energy', ['Product design', 'Electronics & PCB design'], 'incubator', 'startup_founder',
+      { clientType: 'Startup', ideaStage: 'Proof of concept', budgetRange: '₹10–25 lakh', fundingStatus: 'Grant / incubator funding', ndaRequired: true, ipOwnership: 'Client owns all IP' }],
+    ['kabani', 'bdm', 'Ann', 'Doctor & founder', 'MediSense Devices', 'MedTech & healthcare devices', ['Product design', 'Certification support'], 'referral', 'medtech_innovator',
+      { clientType: 'Startup', ideaStage: 'Sketches / concept', budgetRange: '₹25 lakh – 1 crore', fundingStatus: 'Angel / VC funded', regulatory: 'Medical device', ndaRequired: true }],
+    ['kabani', 'bdm', 'Joel', 'Inventor', 'Joel (individual)', 'Robotics & automation', ['Prototyping', 'Embedded firmware'], 'startup_event', 'individual_innovator',
+      { clientType: 'Individual innovator', ideaStage: 'Just an idea', budgetRange: 'Under ₹2 lakh', fundingStatus: 'Self-funded' }],
+    ['oneiq', 'sales3', 'Suresh', 'Owner', 'Kochi Sheet Metal Works', 'Sheet metal & machining', ['Attendance', 'Daily-wage payroll', 'Fingerprint device'], 'field_visit', 'msme_owner',
+      { track: 'HR & payroll (MSME)', employees: 48, wageCycle: ['Daily', 'Monthly'], shifts: 2, locations: 1, currentMethod: 'Paper register', device: 'Fingerprint', deviceCount: 1 }],
+    ['oneiq', 'sales3', 'Priya', 'Co-founder', 'Brightlabs Studio', 'Startups & tech teams', ['Projects & Kanban', 'Automated stand-ups', 'Monthly payroll'], 'incubator', 'startup_founder',
+      { track: 'HR + projects (startups & teams)', employees: 14, wageCycle: ['Monthly'], currentMethod: 'Excel', device: 'No device (mobile / manual)', projectTeams: 3 }],
+    ['eventribe', 'bdm2', 'Nikhil', 'Community lead', 'Kochi Makers Meetup', 'Tech & startup meetups', ['Event page', 'Registrations', 'Free event', 'Listed for discovery'], 'self_signup', 'community_organiser',
+      { organiserType: 'Community / club', teamSize: 'Just me', eventsPerYear: 12, expectedAttendees: 60, paidOrFree: 'Free', currentTool: 'Google Forms', wantsDiscovery: true }],
+    ['eventribe', 'bdm2', 'Asha', 'Yoga teacher', 'Prana Yoga Studio', 'Fitness & wellness', ['Paid tickets', 'QR tickets', 'Check-in at the door'], 'instagram', 'independent_organiser',
+      { organiserType: 'Individual', teamSize: 'Just me', eventsPerYear: 24, expectedAttendees: 20, paidOrFree: 'Paid', ticketPrice: 800, currentTool: 'WhatsApp & UPI' }],
+    ['eventribe', 'bdm2', 'Fathima', 'Fest coordinator', 'Model Engineering College', 'College fests & clubs', ['Registrations', 'Online payments', 'Check-in at the door'], 'college', 'college_organiser',
+      { organiserType: 'College / student body', teamSize: 'More than 5', eventsPerYear: 4, expectedAttendees: 800, paidOrFree: 'Both', ticketPrice: 200, currentTool: 'Google Forms' }],
   ];
-  for (const [key, owner, firstName, title, company, industry, useCases, source, persona] of leads) {
-    await Lead.create({ firm: CO[key]._id, owner: U[owner]._id, firstName, lastName: 'Demo', title, company, industry, useCases, source, persona, status: 'new', score: 40,
-      email: `${firstName.toLowerCase()}@example.com`, consent: { email: true } });
+  for (const [key, owner, firstName, title, company, industry, useCases, source, persona, details] of leads) {
+    await Lead.create({ firm: CO[key]._id, owner: U[owner]._id, firstName, lastName: 'Demo', title, company, industry, useCases, source, persona, details, status: 'new', score: 40,
+      email: `${firstName.toLowerCase()}@example.com`, consent: { email: true }, nextFollowUpAt: new Date(Date.now() + day) });
   }
 
   // A returning customer: a Harmonica customer's contact now asks OneIQ about attendance.
   const known = C['Malabar Cold Chain Pvt Ltd'];
   const match = await matchExistingCustomer({ email: known.email });
   const lead = await Lead.create({ firm: CO.oneiq._id, owner: match.account.owner, firstName: known.firstName, lastName: known.lastName, title: known.title,
-    company: 'Malabar Cold Chain Pvt Ltd', email: known.email, phone: known.phone, industry: 'Cold storage', useCases: ['Attendance', 'Overtime'],
+    company: 'Malabar Cold Chain Pvt Ltd', email: known.email, phone: known.phone, industry: 'Manufacturing & fabrication', useCases: ['Attendance', 'Monthly payroll', 'Fingerprint device'],
+    details: { track: 'HR & payroll (MSME)', employees: 140, wageCycle: ['Monthly'], shifts: 3, locations: 1, currentMethod: 'Excel', device: 'Fingerprint', deviceCount: 2 },
     source: 'website', status: 'new', score: 70, persona: 'msme_owner', returning: true, existingAccount: match.account._id, matchReason: match.reason,
     notes: 'Asked about shift attendance for 140 staff at the Feroke warehouse.' });
   await Activity.create({ firm: CO.oneiq._id, type: 'call', priority: 'high', subject: `Returning customer: call ${known.firstName} within 2 hours`,

@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { Lead, Account, Contact, Deal, Activity } from '../models/index.js';
+import { Lead, Account, Contact, Deal, Activity, Company } from '../models/index.js';
+import { stagesOf } from '../models/Company.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -49,26 +50,33 @@ router.post(
       phone: lead.phone,
       whatsapp: lead.whatsapp,
       consent: lead.consent,
+      persona: lead.persona,
       owner,
       createdBy: req.user._id,
     });
     let deal = null;
     if (createDeal) {
+      const company = await Company.findById(lead.firm).lean();
+      const firstStage = stagesOf(company)[0].key;
+      // Carry over the answers the deal also asks for (e.g. OneIQ product, employees, device).
+      const dealKeys = new Set((company?.fields?.deal || []).map((f) => f.key));
+      const details = Object.fromEntries(Object.entries(lead.details || {}).filter(([k]) => dealKeys.has(k)));
       deal = await Deal.create({
         firm: lead.firm,
-        name: dealName || `${account.name}: ${lead.useCases?.[0] || 'Energy monitoring'}`,
+        name: dealName || `${account.name}: ${lead.useCases?.[0] || company?.terms?.deal || 'New deal'}`,
+        stage: firstStage,
+        details,
         account: account._id,
         contact: contact._id,
         lead: lead._id,
         source: lead.source,
         persona: lead.persona,
         useCases: lead.useCases,
-        persona: lead.persona,
         devices: lead.estimatedDevices,
         amountOverride: lead.estimatedValue || undefined,
         owner,
         createdBy: req.user._id,
-        stageHistory: [{ stage: 'discovery', at: new Date(), by: req.user._id }],
+        stageHistory: [{ stage: firstStage, at: new Date(), by: req.user._id }],
       });
       emit('deal.created', { kind: 'deal', record: deal, user: req.user });
     }
@@ -143,7 +151,7 @@ makeCrudRouter({
   router,
   populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }],
   searchFields: ['firstName', 'lastName', 'company', 'email', 'phone', 'city'],
-  filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags', 'persona', 'returning'],
+  filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags', 'persona', 'returning', 'details.track'],
 });
 
 export default router;

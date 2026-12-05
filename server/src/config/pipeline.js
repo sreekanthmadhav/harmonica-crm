@@ -4,9 +4,12 @@
  */
 export const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'nurturing', 'unqualified', 'converted'];
 
+// Every source any company uses; each company picks its own list (Company.leadSources, seed/setup.js).
 export const LEAD_SOURCES = [
   'website', 'whatsapp', 'linkedin', 'facebook', 'instagram', 'referral',
-  'expo', 'cold_call', 'email_campaign', 'partner', 'energy_auditor', 'other',
+  'expo', 'cold_call', 'email_campaign', 'partner', 'energy_auditor',
+  'incubator', 'startup_event', 'college', 'industry_association', 'field_visit', 'existing_customer',
+  'self_signup', 'attendee_to_organiser', 'community', 'venue_partner', 'other',
 ];
 
 export const DEAL_STAGES = [

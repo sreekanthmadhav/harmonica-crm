@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Pencil, Trash2, ArrowRightLeft, Mail, Phone, MessageCircle, CheckCircle2, RotateCcw, Copy } from 'lucide-react';
 import { useCompany } from '../context/CompanyContext.jsx';
 import PersonaCard from '../components/PersonaCard.jsx';
+import CompanyDetails from '../components/CompanyDetails.jsx';
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -53,6 +54,9 @@ export default function LeadDetail() {
   };
 
   const converted = lead.status === 'converted';
+  const firmCo = byId(lead.firm);
+  const terms = firmCo?.terms || {};
+  const firstStage = firmCo?.pipeline?.[0]?.label || 'the first stage';
 
   return (
     <div>
@@ -121,18 +125,19 @@ export default function LeadDetail() {
           <Section title="Qualification">
             <InfoRow label="Status"><StatusBadge value={lead.status} styles={LEAD_STATUS_STYLE} /></InfoRow>
             <InfoRow label="Score"><ScoreBar score={lead.score} /></InfoRow>
-            <InfoRow label="Source">{titleCase(lead.source)}</InfoRow>
+            <InfoRow label="Source">{meta.sourceLabels?.[lead.source] || titleCase(lead.source)}</InfoRow>
             <InfoRow label="Campaign">{lead.campaign?.name}</InfoRow>
             <InfoRow label="Industry">{lead.industry}</InfoRow>
-            <InfoRow label="Connected load">{lead.connectedLoadKw ? `${num(lead.connectedLoadKw)} kW` : null}</InfoRow>
-            <InfoRow label="Est. devices">{lead.estimatedDevices}</InfoRow>
+            {firmCo?.key === 'harmonica' && <InfoRow label="Connected load">{lead.connectedLoadKw ? `${num(lead.connectedLoadKw)} kW` : null}</InfoRow>}
+            {firmCo?.key === 'harmonica' && <InfoRow label="Est. devices">{lead.estimatedDevices}</InfoRow>}
             <InfoRow label="Est. value">{lead.estimatedValue ? inr(lead.estimatedValue) : null}</InfoRow>
             <InfoRow label="Next follow-up">{lead.nextFollowUpAt ? date(lead.nextFollowUpAt) : null}</InfoRow>
             <InfoRow label="Owner">{lead.owner && <span className="inline-flex items-center gap-2"><Avatar user={lead.owner} size={20} />{lead.owner.name}</span>}</InfoRow>
             {lead.useCases?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-3">{lead.useCases.map((u) => <Badge key={u}>{u}</Badge>)}</div>}
             {lead.tags?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-2">{lead.tags.map((u) => <Badge key={u} className="bg-brand-50 text-brand-700 border-brand-100">#{u}</Badge>)}</div>}
           </Section>
-          <PersonaCard company={byId(lead.firm)} personaKey={lead.persona} />
+          {firmCo?.fields?.lead?.length > 0 && <Section title="About this enquiry"><CompanyDetails company={firmCo} kind="lead" details={lead.details} /></Section>}
+          <PersonaCard company={firmCo} personaKey={lead.persona} />
           {lead.notes && <Section title="Notes"><p className="text-sm text-neutral-700 whitespace-pre-line">{lead.notes}</p></Section>}
         </div>
         <Timeline kind="lead" id={id} refs={{ lead: id, firm: lead.firm?._id || lead.firm }} to={lead} />
@@ -141,8 +146,8 @@ export default function LeadDetail() {
       <RecordDrawer open={edit} onClose={() => setEdit(false)} title="Edit lead" endpoint="/leads" fields={leadFields} record={lead} onSaved={reload} />
       <Modal open={convert} onClose={() => setConvert(false)} title="Convert lead" footer={<><button className="btn-outline" onClick={() => setConvert(false)}>Cancel</button><button className="btn-primary" onClick={doConvert}>Convert</button></>}>
         <p className="text-sm text-neutral-600 mb-4">Creates (or links to) the account <b>{lead.company || lead.name}</b> and a contact for <b>{lead.name}</b>. History moves with them.</p>
-        <label className="flex items-center gap-2 text-sm mb-3"><input type="checkbox" className="accent-brand-600 h-4 w-4" checked={createDeal} onChange={(e) => setCreateDeal(e.target.checked)} /> Also create a deal in Discovery</label>
-        {createDeal && <input className="input" value={dealName} onChange={(e) => setDealName(e.target.value)} placeholder="Deal name" />}
+        <label className="flex items-center gap-2 text-sm mb-3"><input type="checkbox" className="accent-brand-600 h-4 w-4" checked={createDeal} onChange={(e) => setCreateDeal(e.target.checked)} /> Also create a {(terms.deal || 'deal').toLowerCase()} in {firstStage}</label>
+        {createDeal && <input className="input" value={dealName} onChange={(e) => setDealName(e.target.value)} placeholder={`${terms.deal || 'Deal'} name`} />}
       </Modal>
     </div>
   );

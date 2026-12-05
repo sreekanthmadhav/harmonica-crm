@@ -12,6 +12,8 @@ import { dealFields } from '../lib/schemas.js';
 import { stageColor } from '../lib/constants.js';
 import { stagesFor, useCompany } from '../context/CompanyContext.jsx';
 import PersonaCard from '../components/PersonaCard.jsx';
+import CompanyDetails from '../components/CompanyDetails.jsx';
+import { PackageCheck } from 'lucide-react';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase, personName, dateTime } from '../lib/format.js';
 
@@ -72,7 +74,7 @@ function LineItems({ deal, onSaved, canEdit }) {
   const mrr = items.filter((x) => x.billingCycle !== 'one_time').reduce((a, x) => a + lineTotal(x) / MONTHS[x.billingCycle], 0);
 
   return (
-    <Section title="Quote: devices, plans & services" action={dirty && <button className="btn-primary btn-sm" onClick={save}><Save size={14} /> Save quote</button>} bodyClass="px-5 pb-5 pt-3">
+    <Section title="Quote: products & services" action={dirty && <button className="btn-primary btn-sm" onClick={save}><Save size={14} /> Save quote</button>} bodyClass="px-5 pb-5 pt-3">
       <div className="overflow-x-auto -mx-5">
         <table className="w-full text-sm">
           <thead><tr><th className="th">Item</th><th className="th w-24 text-right">Qty</th><th className="th w-36 text-right">Unit ₹</th><th className="th w-20 text-right">Disc %</th><th className="th w-28">Billing</th><th className="th w-28 text-right">Total</th><th className="th w-8" /></tr></thead>
@@ -106,7 +108,7 @@ function LineItems({ deal, onSaved, canEdit }) {
         </div>
       )}
       <div className="grid grid-cols-3 gap-3 mt-5">
-        <div className="rounded-lg bg-neutral-50 p-3"><div className="text-[12px] text-neutral-500">One-time (hardware + services)</div><div className="text-lg font-semibold tabular-nums">{inr(oneTime)}</div></div>
+        <div className="rounded-lg bg-neutral-50 p-3"><div className="text-[12px] text-neutral-500">One-time</div><div className="text-lg font-semibold tabular-nums">{inr(oneTime)}</div></div>
         <div className="rounded-lg bg-brand-50 p-3"><div className="text-[12px] text-brand-700">Recurring (MRR)</div><div className="text-lg font-semibold tabular-nums text-brand-700">{inr(mrr)}<span className="text-sm font-normal">/mo</span></div></div>
         <div className="rounded-lg bg-ink text-white p-3"><div className="text-[12px] text-neutral-400">First-year value</div><div className="text-lg font-semibold tabular-nums">{inr(deal.amountOverride ?? oneTime + mrr * 12)}</div></div>
       </div>
@@ -129,13 +131,15 @@ export default function DealDetail() {
   if (loading && !deal) return <PageLoader />;
   if (!deal) return <Empty title="Deal not found" hint="It may belong to another company. Check the company switcher at the top." />;
   const stages = stagesFor(deal.firm, meta);
+  const terms = deal.firm?.terms || {};
+  const noun = terms.deal || 'Deal';
 
   const move = async (stage, lostReason) => {
     if (stage === deal.stage) return;
     if (stage === 'lost' && !lostReason) { setReason(''); setLost(true); return; }
     try {
       await api.patch(`/deals/${id}/stage`, { stage, lostReason });
-      toast(stage === 'won' ? 'Deal won! Subscriptions and onboarding task created.' : `Moved to ${stages.find((x) => x.key === stage)?.label || stage}`);
+      toast(stage === 'won' ? `${noun} won! The after-sale track has started.` : `Moved to ${stages.find((x) => x.key === stage)?.label || stage}`);
       reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -144,13 +148,14 @@ export default function DealDetail() {
 
   return (
     <div>
-      <PageHeader back={{ to: '/deals', label: 'Pipeline' }} title={deal.name}
+      <PageHeader back={{ to: '/deals', label: terms.deals || 'Pipeline' }} title={deal.name}
         subtitle={<><CompanyTag company={deal.firm} />{deal.firm && ' · '}{deal.account && <Link to={`/accounts/${deal.account._id}`} className="hover:underline">{deal.account.name}</Link>}{deal.contact && <> · {personName(deal.contact)}</>}</>}
         actions={<>
           {can('deals', 'delete') && <button className="btn-ghost" onClick={async () => { if (window.confirm('Delete deal?')) { await api.del(`/deals/${id}`); nav('/deals'); } }}><Trash2 size={15} /></button>}
           {canEdit && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
         </>} />
       <StageStepper deal={deal} stages={stages} onMove={move} canEdit={canEdit} />
+      {deal.stage === 'won' && <DeliveryTrack deal={deal} canEdit={canEdit} onSaved={reload} />}
       {deal.stage === 'lost' && deal.lostReason && <div className="card p-3 mb-4 text-sm !bg-neutral-50">Lost: {deal.lostReason}</div>}
 
       <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
@@ -159,12 +164,13 @@ export default function DealDetail() {
           <Timeline kind="deal" id={id} refs={{ deal: id, account: deal.account?._id, contact: deal.contact?._id, firm: deal.firm?._id }} to={deal.contact} />
         </div>
         <div className="space-y-4">
-          <Section title="Deal">
+          <Section title={noun}>
             <InfoRow label="Probability">{deal.probability}%</InfoRow>
             <InfoRow label="Weighted value">{inr(deal.weightedValue)}</InfoRow>
             <InfoRow label="Expected close">{date(deal.expectedCloseDate)}</InfoRow>
-            <InfoRow label="Sites / devices">{[deal.sites, deal.devices].map((v) => v ?? '—').join(' / ')}</InfoRow>
-            <InfoRow label="Source">{titleCase(deal.source)}</InfoRow>
+            {deal.firm?.key === 'harmonica' && <InfoRow label="Sites / devices">{[deal.sites, deal.devices].map((v) => v ?? '—').join(' / ')}</InfoRow>}
+            <InfoRow label="Source">{meta.sourceLabels?.[deal.source] || titleCase(deal.source)}</InfoRow>
+            <DealDetailsRows deal={deal} />
             <InfoRow label="Owner">{deal.owner && <span className="inline-flex items-center gap-2"><Avatar user={deal.owner} size={20} />{deal.owner.name}</span>}</InfoRow>
             <InfoRow label="Next step">{deal.nextStep}</InfoRow>
             {deal.useCases?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-3">{deal.useCases.map((u) => <Badge key={u}>{u}</Badge>)}</div>}
@@ -190,8 +196,8 @@ export default function DealDetail() {
         </div>
       </div>
 
-      <RecordDrawer open={edit} onClose={() => setEdit(false)} title="Edit deal" endpoint="/deals" fields={dealFields} record={deal} onSaved={reload} transform={(b) => { delete b.stage; return b; }} />
-      <Modal open={lost} onClose={() => setLost(false)} title="Why was this deal lost?" footer={<><button className="btn-outline" onClick={() => setLost(false)}>Cancel</button><button className="btn-primary" disabled={!reason} onClick={() => { setLost(false); move('lost', reason); }}>Mark lost</button></>}>
+      <RecordDrawer open={edit} onClose={() => setEdit(false)} title={`Edit ${noun.toLowerCase()}`} endpoint="/deals" fields={dealFields} record={deal} onSaved={reload} transform={(b) => { delete b.stage; return b; }} />
+      <Modal open={lost} onClose={() => setLost(false)} title={`Why was this ${noun.toLowerCase()} lost?`} footer={<><button className="btn-outline" onClick={() => setLost(false)}>Cancel</button><button className="btn-primary" disabled={!reason} onClick={() => { setLost(false); move('lost', reason); }}>Mark lost</button></>}>
         <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Price, budget deferred, chose another vendor…" />
       </Modal>
     </div>
@@ -201,4 +207,49 @@ export default function DealDetail() {
 function PersonaCardFor({ deal }) {
   const { byId } = useCompany();
   return <PersonaCard company={byId(deal.firm)} personaKey={deal.persona} />;
+}
+
+function DealDetailsRows({ deal }) {
+  const { byId } = useCompany();
+  return <CompanyDetails company={byId(deal.firm)} kind="deal" details={deal.details} />;
+}
+
+/** After-sale track: what happens once the deal is won (project delivery, onboarding, event payout). */
+function DeliveryTrack({ deal, canEdit, onSaved }) {
+  const toast = useToast();
+  const { byId } = useCompany();
+  const steps = byId(deal.firm)?.delivery || deal.firm?.delivery || [];
+  if (!steps.length) return null;
+  const at = steps.findIndex((s) => s.key === deal.delivery?.stage);
+  const move = async (key) => {
+    try {
+      await api.patch(`/deals/${deal._id}/delivery`, { stage: key });
+      toast('After-sale step updated');
+      onSaved();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const when = Object.fromEntries((deal.delivery?.history || []).map((h) => [h.stage, h.at]));
+  return (
+    <div className="card p-4 mb-4">
+      <div className="flex items-center gap-2 mb-3">
+        <PackageCheck size={16} className="text-emerald-600" />
+        <span className="font-semibold text-[14px]">After the sale</span>
+        <span className="text-[12.5px] text-neutral-500">Keep this moving: it is what brings the customer back.</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {steps.map((s, i) => {
+          const done = i < at;
+          const current = i === at;
+          return (
+            <button key={s.key} disabled={!canEdit} onClick={() => move(s.key)} title={when[s.key] ? `Reached ${dateTime(when[s.key])}` : 'Mark as the current step'}
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 h-8 text-[12.5px] transition ${current ? 'bg-emerald-600 border-emerald-600 text-white font-medium' : done ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'border-neutral-200 text-neutral-600 hover:border-neutral-400'}`}>
+              {done && <Check size={13} />}<span className="tabular-nums opacity-60">{i + 1}</span>{s.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }

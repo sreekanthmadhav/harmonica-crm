@@ -12,7 +12,7 @@ const { createApp } = await import('../src/app.js');
 const { seedDatabase } = await import('../src/seed/seedDatabase.js');
 const { registerAutomationListeners } = await import('../src/automation/engine.js');
 const { processDueMessages } = await import('../src/automation/worker.js');
-const { Message, Subscription, Company, Product } = await import('../src/models/index.js');
+const { Message, Subscription, Company, Product, Deal, Lead } = await import('../src/models/index.js');
 const { syncCompanies } = await import('../src/seed/companies.js');
 
 let server;
@@ -168,7 +168,7 @@ test('companies: switcher scopes records, and access is limited per user', async
   const products = (await call('director', 'GET', '/products?limit=100')).body.data;
   assert.ok(products.length && products.every((p) => p.firm._id === oneiq._id));
   const board = (await call('director', 'GET', '/deals/board')).body;
-  assert.deepEqual(board.columns.map((c) => c.key), ['new', 'demo_booked', 'demo_done', 'trial', 'proposal', 'won', 'lost']);
+  assert.deepEqual(board.columns.map((c) => c.key), ['new', 'needs_call', 'demo', 'pilot', 'quote', 'decision', 'won', 'lost']);
   // sales (Harmonica only) cannot open OneIQ
   assert.equal((await call('sales', 'GET', '/leads')).status, 403);
   // a deal cannot use another company's stage
@@ -276,15 +276,72 @@ test('radar shows the care rules, stale leads and cross-sell chances', async () 
   }
 });
 
+test('each company has its own set-up: fields carry from lead to deal, and won deals get an after-sale track', async () => {
+  const cos = (await call('director', 'GET', '/companies')).body.data;
+  const kabani = cos.find((c) => c.name === 'Kabani Tech');
+  const oneiq = cos.find((c) => c.name === 'OneIQ');
+  assert.equal(kabani.terms.deal, 'Project');
+  assert.ok(kabani.fields.lead.some((f) => f.key === 'ideaStage'));
+  assert.ok(oneiq.fields.lead.some((f) => f.key === 'wageCycle'));
+  assert.ok(kabani.leadSources.includes('incubator'));
+  const prev = harmonicaId;
+  harmonicaId = oneiq._id;
+  try {
+    const lead = (await call('director', 'POST', '/leads', { firstName: 'Wage', company: 'Bend & Cut Works', source: 'field_visit',
+      details: { track: 'HR & payroll (MSME)', employees: 30, wageCycle: ['Daily'], device: 'Fingerprint', currentMethod: 'Paper register' } })).body;
+    assert.equal(lead.details.track, 'HR & payroll (MSME)');
+    const conv = (await call('director', 'POST', `/leads/${lead._id}/convert`, { createDeal: true })).body;
+    assert.equal(conv.deal.stage, 'new', 'first OneIQ stage');
+    assert.equal(conv.deal.details.track, 'HR & payroll (MSME)');
+    assert.equal(conv.deal.details.employees, 30);
+    assert.equal(conv.deal.details.currentMethod, undefined, 'only fields the deal asks for');
+
+    // After-sale track starts at the first step when won, and moves step by step.
+    assert.equal((await call('director', 'PATCH', `/deals/${conv.deal._id}/delivery`, { stage: 'device' })).status, 400, 'not won yet');
+    await call('director', 'PATCH', `/deals/${conv.deal._id}/stage`, { stage: 'won' });
+    let deal = (await call('director', 'GET', `/deals/${conv.deal._id}`)).body;
+    assert.equal(deal.delivery.stage, 'setup');
+    deal = (await call('director', 'PATCH', `/deals/${conv.deal._id}/delivery`, { stage: 'first_payroll' })).body;
+    assert.equal(deal.delivery.stage, 'first_payroll');
+    assert.equal((await call('director', 'PATCH', `/deals/${conv.deal._id}/delivery`, { stage: 'site_survey' })).status, 400);
+  } finally {
+    harmonicaId = prev;
+  }
+});
+
+test('an older database gets the new pipelines, with deals and personas moved to the new keys', async () => {
+  const ev = await Company.findOne({ name: 'Eventribe' });
+  const kb = await Company.findOne({ name: 'Kabani Tech' });
+  // Pretend this is the earlier set-up.
+  await Company.updateOne({ _id: ev._id }, { $set: { setupVersion: 0, pipeline: [{ key: 'lead', label: 'New host lead' }, { key: 'onboarding', label: 'Onboarding' }, { key: 'first_event', label: 'First event live' }] } });
+  await Company.updateOne({ _id: kb._id }, { $set: { setupVersion: 0, 'profile.version': 2, 'profile.summary': 'old' } });
+  const old = await Deal.collection.insertOne({ firm: ev._id, name: 'Old event deal', stage: 'first_event', persona: 'workshop_host', details: {}, items: [] });
+  const oldLead = await Lead.collection.insertOne({ firm: kb._id, firstName: 'Old', persona: 'hardware_founder', status: 'new', details: {} });
+  await syncCompanies({ Company, Product, Deal, Lead });
+  const ev2 = await Company.findById(ev._id).lean();
+  assert.ok(ev2.pipeline.some((s) => s.key === 'selling'));
+  assert.equal(ev2.setupVersion > 0, true);
+  const d = await Deal.findById(old.insertedId).lean();
+  assert.equal(d.stage, 'published');
+  assert.equal(d.persona, 'independent_organiser');
+  assert.equal((await Lead.findById(oldLead.insertedId).lean()).persona, 'startup_founder');
+  const kb2 = await Company.findById(kb._id).lean();
+  assert.notEqual(kb2.profile.summary, 'old', 'rewritten profile replaces the old one once');
+  // A second run changes nothing an editor did afterwards.
+  await Company.updateOne({ _id: kb._id }, { $set: { 'profile.summary': 'Edited after upgrade' } });
+  await syncCompanies({ Company, Product, Deal, Lead });
+  assert.equal((await Company.findById(kb._id).lean()).profile.summary, 'Edited after upgrade');
+});
+
 // Keep last: it removes and re-adds a company.
 test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
   const before = await Company.countDocuments();
   const leadCount = await mongoose.connection.db.collection('leads').countDocuments();
-  assert.deepEqual((await syncCompanies({ Company, Product })).created, []);
+  assert.deepEqual((await syncCompanies({ Company, Product, Deal, Lead })).created, []);
   const ev = await Company.findOne({ name: 'Eventribe' });
   await Product.deleteMany({ firm: ev._id });
   await Company.deleteOne({ _id: ev._id });
-  const res = await syncCompanies({ Company, Product });
+  const res = await syncCompanies({ Company, Product, Deal, Lead });
   assert.deepEqual(res.created, ['Eventribe']);
   assert.equal(await Company.countDocuments(), before);
   assert.equal(await mongoose.connection.db.collection('leads').countDocuments(), leadCount);
@@ -295,7 +352,7 @@ test('company sync adds a missing company with its catalogue and profile, and de
   // An edited profile is kept; only missing sections are filled.
   const k = await Company.findOne({ name: 'Kabani Tech' });
   await Company.updateOne({ _id: k._id }, { $set: { 'profile.summary': 'Edited by the CEO', 'profile.qualification': [] } });
-  await syncCompanies({ Company, Product });
+  await syncCompanies({ Company, Product, Deal, Lead });
   const k2 = await Company.findById(k._id).lean();
   assert.equal(k2.profile.summary, 'Edited by the CEO');
   assert.ok(k2.profile.qualification.length > 0);

@@ -20,6 +20,7 @@ function DealCard({ d, onDragStart }) {
     <Link to={`/deals/${d._id}`} draggable onDragStart={(e) => onDragStart(e, d)} className="block bg-white rounded-lg border border-neutral-200 p-3 hover:border-neutral-400 hover:shadow-card transition cursor-grab active:cursor-grabbing">
       <div className="text-[13px] font-medium leading-snug line-clamp-2">{d.name}</div>
       <div className="text-[12px] text-neutral-500 mt-0.5 truncate">{d.account?.name}</div>
+      {cardHint(d) && <div className="mt-1.5 text-[11.5px] text-neutral-600 truncate"><span className="rounded bg-neutral-100 px-1.5 py-0.5">{cardHint(d)}</span></div>}
       <div className="flex items-end justify-between mt-2.5">
         <div>
           <div className="text-[14px] font-semibold tabular-nums">{inr(d.firstYearValue, { compact: true })}</div>
@@ -34,6 +35,15 @@ function DealCard({ d, onDragStart }) {
       </div>
     </Link>
   );
+}
+
+/** One line that matters most for each kind of business, from the deal's own fields. */
+function cardHint(d) {
+  const x = d.details || {};
+  if (x.eventDate) return `Event ${date(x.eventDate, { day: 'numeric', month: 'short' })}${x.ticketsSold != null ? ` · ${x.ticketsSold}${x.capacity ? `/${x.capacity}` : ''} sold` : ''}`;
+  if (x.track) return `${x.track.split(' (')[0]}${x.employees ? ` · ${x.employees} staff` : ''}`;
+  if (x.phase) return `${x.phase}${x.milestones ? ` · ${x.milestones} milestones` : ''}`;
+  return '';
 }
 
 function PickCompany() {
@@ -164,14 +174,14 @@ export default function Deals() {
   }
   return (
     <div>
-      <PageHeader kicker="Sell" title={company ? `${company.shortName || company.name} pipeline` : 'Pipeline'} subtitle="Drag a deal to move it. Moving to Won creates its subscriptions and an onboarding task."
+      <PageHeader kicker="Sell" title={company ? `${company.shortName || company.name}: ${company.terms?.deals || 'pipeline'}` : 'Pipeline'} subtitle={`Drag a card to move it. Won starts the after-sale track${company?.delivery?.length ? ` (${company.delivery.map((d) => d.label.split(':')[0]).slice(0, 3).join(', ')}…)` : ''}.`}
         actions={<>
           {session?.role?.scope !== 'own' && <FilterChips value={owner} onChange={setOwner} allLabel="All deals" options={[{ value: 'me', label: 'Mine' }]} />}
           {toggle}
-          {can('deals', 'create') && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={16} /> New deal</button>}
+          {can('deals', 'create') && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={16} /> New {(company?.terms?.deal || 'deal').toLowerCase()}</button>}
         </>} />
       <Board owner={owner} />
-      <RecordDrawer open={create} onClose={() => setCreate(false)} title="New deal" endpoint="/deals" fields={dealFields} defaults={{ stage: stages[0]?.key }} onSaved={(d) => nav(`/deals/${d._id}`)} />
+      <RecordDrawer open={create} onClose={() => setCreate(false)} title={`New ${(company?.terms?.deal || 'deal').toLowerCase()}`} endpoint="/deals" fields={dealFields} defaults={{ stage: stages[0]?.key }} onSaved={(d) => nav(`/deals/${d._id}`)} />
     </div>
   );
 }

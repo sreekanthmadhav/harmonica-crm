@@ -3,11 +3,21 @@ import { stagesFor } from '../context/CompanyContext.jsx';
 
 // Shown only in "All companies" view when creating; otherwise the record goes to the selected company.
 const firm = { name: 'firm', label: 'Company', type: 'ref', source: 'company', required: true, placeholder: 'Pick a company…', hidden: (v, { company }) => Boolean(v._id) || (!company.isAll && !v.firm) };
-const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
+export const companyOf = (c, v) => (v?.firm ? c.byId(v.firm) : c.company);
 const useCaseOptions = (m, c, v) => companyOf(c, v)?.useCases?.length ? companyOf(c, v).useCases : m?.useCases;
 // Personas come from the company's customer profile (Companies page). Hidden when the company has none.
 const personaOptions = (_m, c, v) => (companyOf(c, v)?.profile?.personas || []).filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: p.name }));
 const persona = { name: 'persona', label: 'Customer persona', type: 'select', options: personaOptions, half: true, hidden: (v, { company }) => !personaOptions(null, company, v).length };
+// Each company's own lists (seed/setup.js on the server), falling back to the defaults.
+const industryOptions = (m, c, v) => (companyOf(c, v)?.industries?.length ? companyOf(c, v).industries : m?.industries);
+export const sourceOptions = (m, c, v) => {
+  const keys = companyOf(c, v)?.leadSources?.length ? companyOf(c, v).leadSources : m?.leadSources || [];
+  return keys.map((k) => ({ value: k, label: m?.sourceLabels?.[k] || k }));
+};
+// Harmonica's energy fields only show for Harmonica.
+const onlyEnergy = (v, { company }) => companyOf(company, v)?.key !== 'harmonica';
+// Placeholder for the company's own fields (Company.fields.lead / .deal), stored under `details`.
+const custom = (kind, title) => ({ custom: kind, title });
 const owner = { name: 'owner', label: 'Owner', type: 'ref', source: 'user', half: true, placeholder: 'Me', hidden: (_v, { can }) => !can('users', 'read') };
 
 export const leadFields = [
@@ -21,15 +31,16 @@ export const leadFields = [
   { name: 'whatsapp', label: 'WhatsApp', type: 'tel', half: true },
   { section: 'Company & site' },
   { name: 'company', label: 'Company', half: true },
-  { name: 'industry', label: 'Industry', type: 'select', options: (m) => m?.industries, half: true },
+  { name: 'industry', label: 'Industry / domain', type: 'select', options: industryOptions, half: true },
   persona,
   { name: 'city', label: 'City', half: true },
   { name: 'state', label: 'State', half: true },
-  { name: 'connectedLoadKw', label: 'Connected load (kW)', type: 'number', half: true },
-  { name: 'estimatedDevices', label: 'Est. devices / points', type: 'number', half: true },
+  { name: 'connectedLoadKw', label: 'Connected load (kW)', type: 'number', half: true, hidden: onlyEnergy },
+  { name: 'estimatedDevices', label: 'Est. devices / points', type: 'number', half: true, hidden: onlyEnergy },
   { name: 'useCases', label: 'Interested in', type: 'multi', options: useCaseOptions },
+  custom('lead', 'About this enquiry'),
   { section: 'Qualification' },
-  { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true, required: true },
+  { name: 'source', label: 'Source', type: 'select', options: sourceOptions, half: true, required: true },
   { name: 'status', label: 'Status', type: 'select', options: (m) => m?.leadStatuses?.filter((s) => s !== 'converted'), half: true, required: true },
   { name: 'score', label: 'Score (0–100)', type: 'number', min: 0, max: 100, half: true },
   { name: 'estimatedValue', label: 'Est. value (₹)', type: 'number', half: true },
@@ -85,19 +96,20 @@ export const contactFields = [
 
 export const dealFields = [
   firm,
-  { name: 'name', label: 'Deal name', required: true, placeholder: 'Company: what they are buying' },
+  { name: 'name', label: 'Name', required: true, placeholder: 'Customer: what they are buying' },
   { name: 'account', label: 'Account', type: 'ref', source: 'account', half: true },
   { name: 'contact', label: 'Main contact', type: 'ref', source: 'contact', half: true, filter: (v) => (v.account ? { account: v.account } : {}) },
   { name: 'stage', label: 'Stage', type: 'select', options: (m, c, v) => stagesFor(companyOf(c, v), m).filter((s) => !['won', 'lost'].includes(s.key)).map((s) => ({ value: s.key, label: s.label })), half: true, hidden: (v) => Boolean(v._id) },
   { name: 'expectedCloseDate', label: 'Expected close', type: 'date', half: true },
   { name: 'probability', label: 'Probability %', type: 'number', min: 0, max: 100, half: true },
   owner,
-  { name: 'sites', label: 'Sites', type: 'number', half: true },
-  { name: 'devices', label: 'Devices / points', type: 'number', half: true },
+  { name: 'sites', label: 'Sites', type: 'number', half: true, hidden: onlyEnergy },
+  { name: 'devices', label: 'Devices / points', type: 'number', half: true, hidden: onlyEnergy },
   { name: 'amountOverride', label: 'Value override (₹)', type: 'number', half: true, hint: 'Leave empty to use line items' },
-  { name: 'source', label: 'Source', type: 'select', options: (m) => m?.leadSources, half: true },
+  { name: 'source', label: 'Source', type: 'select', options: sourceOptions, half: true },
   persona,
   { name: 'useCases', label: 'Use cases', type: 'multi', options: useCaseOptions },
+  custom('deal', 'Details'),
   { name: 'nextStep', label: 'Next step' },
   { name: 'competitorNotes', label: 'Competition notes (internal)', type: 'textarea', rows: 2 },
   { name: 'tags', label: 'Tags', type: 'tags' },

@@ -2,7 +2,7 @@
 
 Website: https://www.harmonicaenergy.com · Tagline: "Clarity for every Watt."
 
-> Facts come from the company website (read 4 Dec 2026). The marketing, sales and product lists are recommendations. Generated from `server/src/seed/profiles.js`; edit that file and re-run `node server/src/seed/profilesToMarkdown.js`.
+> Built from the CEO's brief (5 Dec 2026) and the company website. The marketing, sales and product lists are recommendations; "(assumption)" marks figures to confirm. Generated from `server/src/seed/profiles.js`; edit that file (and seed/setup.js, seed/profiles-group.js) and re-run `node server/src/seed/profilesToMarkdown.js`.
 
 ## Summary
 
@@ -53,9 +53,31 @@ Land and expand: a paid pilot on one panel or one critical machine with written 
 | HM-SVC-SETUP | Installation, setup & support | service | not set yet |
 | HM-SVC-AUDIT | Energy audit services (ESCOs & auditors) | service | not set yet |
 
-## Sales pipeline stages
+## How it is set up in the CRM
 
-Discovery (10%) → Site survey (25%) → Pilot / PoC (45%) → Proposal sent (60%) → Negotiation (80%) → Won / Lost
+What things are called: a lead is a **Lead**, a deal is a **Deal**, an account is a **Account**.
+
+**Sales pipeline:** Discovery (10%) → Site survey (25%) → Pilot / PoC (45%) → Proposal sent (60%) → Negotiation (80%) → Won / Lost
+
+**After the sale (tracked on each won deal):** Hardware installation → Commissioning: data live → Training & alert set-up → First monthly review → Expansion: more machines or sites → Renewal
+
+**Lead sources:** Website, WhatsApp, LinkedIn, Facebook, Instagram, Referral, Expo / trade show, Cold call, Email campaign, Partner, Energy auditor, Existing group customer, Other
+
+**Industries / domains:** Manufacturing, Cold storage, Hospitals & healthcare, Campus & institutions, Utilities & transformers, Water & pumping, Commercial buildings, Retail & malls, Hospitality, Energy auditors & ESCOs, Religious & community, Other
+
+**Interested in:** Energy monitoring, Demand control, DG monitoring, Transformer monitoring, Power quality, Predictive maintenance, Sub-metering / tenant billing, Continuous energy audit, Water & pump monitoring, Remote control
+
+**Questions on every lead** (stored in `details`):
+
+- Monthly electricity bill (₹)
+- Contract demand (kVA)
+- Machines that stop work if they fail
+- Connectivity at the panel: Mobile (4G) / Wi-Fi / Ethernet / Not sure
+
+**Fields on every deal:**
+
+- Pilot scope
+- Pilot success criteria
 
 ## Customer segments
 

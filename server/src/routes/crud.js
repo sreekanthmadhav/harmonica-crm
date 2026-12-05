@@ -52,7 +52,7 @@ export function makeCrudRouter({
   afterCreate,
   router = Router(),
 }) {
-  const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases' };
+  const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases key terms delivery' };
   const pop = companyScoped && !populate.some((p) => p.path === 'firm') ? [...populate, firmPop] : populate;
   const scoped = async (user, req) => ({ ...(ownerScoped ? await scopeFilter(user) : {}), ...(companyScoped && req ? req.companyFilter : {}) });
 

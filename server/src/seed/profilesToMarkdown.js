@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROFILES, CARE_RULES, TIERS, DORMANT_RULE } from './profiles.js';
 import { COMPANIES } from './companies.js';
+import { SETUP, SOURCE_LABELS } from './setup.js';
 
 const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../docs/business-profiles');
 fs.mkdirSync(outDir, { recursive: true });
@@ -21,12 +22,13 @@ const files = [];
 for (const c of COMPANIES) {
   const p = PROFILES[c.key];
   if (!p) continue;
+  const st = SETUP[c.key] || {};
   const md = [
     `# ${c.name}: business and customer profile`,
     '',
     `Website: ${c.website} · Tagline: "${c.tagline}"`,
     '',
-    '> Facts come from the company website (read 4 Dec 2026). The marketing, sales and product lists are recommendations. Generated from `server/src/seed/profiles.js`; edit that file and re-run `node server/src/seed/profilesToMarkdown.js`.',
+    '> Built from the CEO\'s brief (5 Dec 2026) and the company website. The marketing, sales and product lists are recommendations; "(assumption)" marks figures to confirm. Generated from `server/src/seed/profiles.js`; edit that file (and seed/setup.js, seed/profiles-group.js) and re-run `node server/src/seed/profilesToMarkdown.js`.',
     '',
     '## Summary',
     '',
@@ -60,9 +62,28 @@ for (const c of COMPANIES) {
     '|---|---|---|---|',
     ...c.products.map((x) => `| ${x.sku} | ${x.name} | ${x.type} | ${rupees(x.price)}${x.billingCycle && x.billingCycle !== 'one_time' ? ` / ${x.billingCycle}` : ''} |`),
     '',
-    '## Sales pipeline stages',
+    ...(p.referenceCustomers?.length ? ['## Reference customers', '', list(p.referenceCustomers), ''] : []),
+    '## How it is set up in the CRM',
     '',
-    `${c.pipeline.map((s) => `${s.label} (${s.probability}%)`).join(' → ')} → Won / Lost`,
+    `What things are called: a lead is a **${st.terms?.lead || 'Lead'}**, a deal is a **${st.terms?.deal || 'Deal'}**, an account is a **${st.terms?.account || 'Account'}**.`,
+    '',
+    `**Sales pipeline:** ${(st.pipeline || c.pipeline).map((s) => `${s.label} (${s.probability}%)`).join(' → ')} → Won / Lost`,
+    '',
+    `**After the sale (tracked on each won ${(st.terms?.deal || 'deal').toLowerCase()}):** ${(st.delivery || []).map((d) => d.label).join(' → ')}`,
+    '',
+    `**Lead sources:** ${(st.leadSources || []).map((k) => SOURCE_LABELS[k] || k).join(', ')}`,
+    '',
+    `**Industries / domains:** ${(st.industries || []).join(', ')}`,
+    '',
+    `**Interested in:** ${(st.useCases || c.useCases || []).join(', ')}`,
+    '',
+    '**Questions on every lead** (stored in `details`):',
+    '',
+    ...(st.fields?.lead || []).map((f) => `- ${f.label}${f.options ? `: ${f.options.join(' / ')}` : ''}`),
+    '',
+    `**Fields on every ${(st.terms?.deal || 'deal').toLowerCase()}:**`,
+    '',
+    ...(st.fields?.deal || []).map((f) => `- ${f.label}${f.options ? `: ${f.options.join(' / ')}` : ''}`),
     '',
     '## Customer segments',
     '',

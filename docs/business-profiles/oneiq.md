@@ -2,38 +2,39 @@
 
 Website: https://www.oneiq.xyz · Tagline: "One less thing to chase."
 
-> Facts come from the company website (read 4 Dec 2026). The marketing, sales and product lists are recommendations. Generated from `server/src/seed/profiles.js`; edit that file and re-run `node server/src/seed/profilesToMarkdown.js`.
+> Built from the CEO's brief (5 Dec 2026) and the company website. The marketing, sales and product lists are recommendations; "(assumption)" marks figures to confirm. Generated from `server/src/seed/profiles.js`; edit that file (and seed/setup.js, seed/profiles-group.js) and re-run `node server/src/seed/profilesToMarkdown.js`.
 
 ## Summary
 
-OneIQ is HR and work management software: attendance, payroll, leave, overtime, billing, projects, task allocation, daily standups and AI-assisted reports, with the ONEIQ AT100 attendance terminal (fingerprint, NFC or manual check-in).
+OneIQ is HR and people management software with two parts: HR (attendance, payroll, leave, overtime) and project management (projects, Kanban, automated stand-ups that fill the Kanban board). The HR part comes with attendance hardware: a fingerprint device, an RFID device, or a combined fingerprint + RFID device.
 
-**How it makes money.** Yearly subscription. MSME plan ₹9,500 for the first year (up to 15 employees) and ₹4,000 a year from year 2; Startups plan ₹15,000; custom plans by quote. Hardware and onboarding are charged separately.
+**How it makes money.** Yearly subscription. The MSME plan (HR and payroll with a device) is ₹9,500 for the first year for up to 15 employees and ₹4,000 a year from year two; the combined HR + projects plan for startups is ₹15,000; custom plans by quote. Devices and onboarding are charged separately.
 
-**How customers buy.** Request a demo, tell the team size, demo, then plan discussion. No self-service sign-up.
+**How customers buy.** Enquiry or demo request, a needs call (team size, how wages are paid, HR only or HR + projects), a demo (with the device for MSMEs), a short trial or device pilot, then a quote.
 
-**Ideal customer.** An MSME or startup with 10 to 100 staff still running attendance and payroll on paper, Excel or WhatsApp.
+**Ideal customer.** MSME: a factory or workshop with 10 to 200 workers paid daily, weekly or monthly, doing attendance on paper or Excel. Startup or team: an organisation running several projects that wants attendance, payroll and stand-ups in one place.
 
 ## Why customers buy
 
-- Payroll-ready hours without manual updates
-- Attendance by fingerprint, NFC or manual check-in
-- Simple yearly price for MSMEs: ₹9,500 for year one (up to 15 employees), ₹4,000 a year from year two
-- Projects, tasks and daily standups for startups in the same app
+- Payroll generated from attendance, for daily, weekly or monthly wages
+- Fingerprint, RFID or combined device: no proxy attendance
+- HR + projects in one tool: automated stand-ups fill the Kanban board
+- Simple yearly price for MSMEs
 
 ## How we sell
 
-Demo-led and quick. Onboarding (and the first payroll run) is part of the sale; renewal is the business.
+Two tracks. MSMEs: field and phone sales, device demo at the site, the owner decides fast once payroll is shown working. Startups and teams: demo-led, often through incubators; the project-management part sells it. Onboarding and the first payroll run are part of the sale.
 
-**Sales cycle.** 1 to 4 weeks (assumption).
+**Sales cycle.** MSMEs 1 to 3 weeks; startups and institutions 2 to 6 weeks (assumption).
 
 ## Qualification questions (first call)
 
-1. How many employees, and how many sites or shifts?
-2. How is attendance captured today, and how is payroll calculated?
-3. Projects and standups too, or attendance and payroll only?
-4. Do you need a fingerprint or NFC terminal?
-5. Who runs payroll each month, and who signs off on software?
+1. How many employees, and how are they paid: daily, weekly or monthly?
+2. How many shifts and locations?
+3. How is attendance taken today, and who makes the payroll?
+4. HR only, or HR + projects? How many project teams?
+5. Which device: fingerprint, RFID or combined? How many entry points?
+6. Who decides: owner, HR head, founder, incubator manager?
 
 ## Products and services in the CRM
 
@@ -42,115 +43,170 @@ Demo-led and quick. Onboarding (and the first payroll run) is part of the sale; 
 | OQ-MSME-Y1 | OneIQ for MSMEs: year 1 (up to 15 employees) | subscription | ₹9,500 / yearly |
 | OQ-MSME-RENEW | OneIQ for MSMEs: renewal (from year 2) | subscription | ₹4,000 / yearly |
 | OQ-EXTRA-EMP | Additional employee | subscription | not set yet / yearly |
-| OQ-STARTUP | OneIQ for Startups | subscription | ₹15,000 / yearly |
+| OQ-STARTUP | OneIQ HR + projects (startups & teams) | subscription | ₹15,000 / yearly |
 | OQ-CUSTOM | OneIQ, Your Way (custom plan) | subscription | not set yet / yearly |
-| OQ-AT100 | ONEIQ AT100 attendance terminal | device | not set yet |
+| OQ-AT100 | ONEIQ AT100 combined device (fingerprint + RFID) | device | not set yet |
+| OQ-DEV-FP | Fingerprint attendance device | device | not set yet |
+| OQ-DEV-RFID | RFID card attendance device | device | not set yet |
+| OQ-RFID-CARD | RFID employee card | device | not set yet |
 | OQ-ONBOARD | Onboarding & setup | service | not set yet |
 
-## Sales pipeline stages
+## Reference customers
 
-New enquiry (10%) → Demo booked (25%) → Demo done (45%) → Trial (60%) → Proposal / quote (75%) → Won / Lost
+- IIT Palakkad iHub Foundation: HR + projects (combined version)
+- MR Industries (sheet-metal bending and laser cutting): HR & payroll (MSME version)
+
+## How it is set up in the CRM
+
+What things are called: a lead is a **Lead**, a deal is a **Subscription deal**, an account is a **Customer**.
+
+**Sales pipeline:** New enquiry (10%) → Needs call (20%) → Demo done (40%) → Trial / device pilot (60%) → Quote sent (75%) → Decision pending (85%) → Won / Lost
+
+**After the sale (tracked on each won subscription deal):** Account set-up & employee import → Device installed & staff enrolled → First payroll run → Projects & automated stand-ups live (HR + projects) → 30-day adoption check → Renewal
+
+**Lead sources:** Website, Referral, WhatsApp, LinkedIn, Incubator / accelerator, Industry association, Field visit, Partner, Existing group customer, Other
+
+**Industries / domains:** Manufacturing & fabrication, Sheet metal & machining, Textiles & garments, Construction & contractors, Startups & tech teams, Incubators & research foundations, Education & institutions, Retail & services, Healthcare, Other
+
+**Interested in:** Attendance, Daily-wage payroll, Weekly-wage payroll, Monthly payroll, Leave & overtime, Projects & Kanban, Automated stand-ups, Billing, Fingerprint device, RFID device, Fingerprint + RFID device
+
+**Questions on every lead** (stored in `details`):
+
+- Product: HR & payroll (MSME) / HR + projects (startups & teams) / Custom
+- Employees
+- How staff are paid: Daily / Weekly / Monthly
+- Shifts a day
+- Locations
+- Attendance today: Paper register / Excel / Other software / Biometric without software / Nothing formal
+- Device needed: Fingerprint / RFID card / Fingerprint + RFID (combined) / No device (mobile / manual)
+- Devices
+- Project teams (HR + projects)
+
+**Fields on every subscription deal:**
+
+- Product: HR & payroll (MSME) / HR + projects (startups & teams) / Custom
+- Employees on the plan
+- Device: Fingerprint / RFID card / Fingerprint + RFID (combined) / No device (mobile / manual)
+- Devices
+- Go-live (first payroll) date
+- Renewal date
 
 ## Customer segments
 
-- **MSMEs with shop floor and office staff.** Small manufacturers, workshops, retail and service businesses with 5–50 employees.
-- **Startups and project teams.** Teams that need projects, tasks and standups as well as people essentials.
-- **Multi-site or larger businesses.** Businesses needing custom features, integrations or more employees.
+- **MSMEs with wage workers.** Fabrication, machining, textiles, construction and similar businesses with daily, weekly or monthly wages (e.g. MR Industries).
+- **Startups and project teams.** Teams that need attendance, payroll and project tracking with stand-ups.
+- **Incubators and research foundations.** Organisations running many projects and people (e.g. IIT Palakkad iHub Foundation); also a channel to their startups.
 
 ## Customer personas
 
 The key in brackets is what the CRM stores on leads and deals (`persona`).
 
-### MSME owner (`msme_owner`)
+### MSME owner with wage workers (`msme_owner`)
 
-Segment: MSMEs with shop floor and office staff. Role: Owner (decides and pays). Audience: buyer (pays us).
+Segment: MSMEs with wage workers. Role: Owner / MD (decides and pays). Audience: buyer (pays us).
 
-- **Goals:** Correct attendance and payroll without arguments; Less time on admin
-- **Pains:** Paper registers or spreadsheets; Overtime and leave disputes; Proxy attendance
-- **Buying triggers:** Hiring more staff; Payroll mistake or dispute; Moving to a new site
-- **Where to reach them:** WhatsApp; Accountants and auditors; Industry associations; Local digital ads
-- **Objections:** Price; Staff will not use it; Setup effort
-- **Offer:** MSME plan with the AT100 terminal and onboarding included in the first month.
-- **First step:** 20-minute demo on WhatsApp video or in person.
+- **Goals:** Correct wages without arguments; Payroll done in minutes, not days; Stop proxy attendance
+- **Pains:** Paper registers and Excel; Mixed daily, weekly and monthly wages; Overtime disputes
+- **Buying triggers:** Wage dispute or payroll mistake; More workers or a second shift; New financial year
+- **Where to reach them:** Field visits in industrial estates; Industry associations; WhatsApp; Referrals from MSME customers
+- **Objections:** Workers may not accept fingerprint; Device cost; Will my accountant use it?
+- **Offer:** MSME plan with a fingerprint or RFID device, set-up and the first payroll run done with them.
+- **First step:** Site visit with a device demo, and a sample payslip from their own data.
 
-### HR / admin / accounts person (`hr_admin`)
+### HR or accounts person (`hr_admin`)
 
-Segment: MSMEs with shop floor and office staff. Role: Daily user and influencer. Audience: buyer (pays us).
+Segment: MSMEs with wage workers. Role: Makes the payroll every week or month (user and influencer). Audience: user, not a buyer (keep out of the sales pipeline).
 
-- **Goals:** Payroll in minutes, not days; Fewer questions from staff
-- **Pains:** Manual calculation of attendance and overtime; Chasing leave approvals
-- **Buying triggers:** Month-end payroll pressure; Audit
-- **Where to reach them:** LinkedIn; Accountant networks; Referrals
-- **Objections:** Learning a new tool; Data import
-- **Offer:** We import the employee list and run the first payroll with them.
-- **First step:** Demo focused on payroll and leave.
+- **Goals:** Payroll-ready hours; Fewer calls from workers
+- **Pains:** End-of-month reconciliation; Leave and overtime by hand
+- **Buying triggers:** Payroll crunch; New hires
+- **Where to reach them:** Demo invitations; Referrals
+- **Objections:** Learning a new tool
+- **Offer:** Hands-on training on attendance to payslip.
+- **First step:** Include them in the demo.
 
-### Startup founder / operations lead (`startup_ops`)
+### Startup founder or operations lead (`startup_founder`)
 
-Segment: Startups and project teams. Role: Founder or ops lead. Audience: buyer (pays us).
+Segment: Startups and project teams. Role: Founder, COO or ops lead. Audience: buyer (pays us).
 
-- **Goals:** Who is doing what, every day; Simple HR from day one
-- **Pains:** Too many tools; No visibility of task progress
-- **Buying triggers:** Team crosses 8–10 people; Remote or hybrid team
-- **Where to reach them:** Startup communities and incubators; LinkedIn; Kabani Tech clients
-- **Objections:** Already using free tools
-- **Offer:** Startups plan: people plus projects, standups and task allocation in one place.
-- **First step:** Demo of projects and daily standups.
+- **Goals:** One tool for people and projects; Know who is working on what without long meetings
+- **Pains:** Too many tools; Stand-ups that eat time; Payroll on spreadsheets
+- **Buying triggers:** Team grows past 8 to 10; Funding round; Missed deadlines
+- **Where to reach them:** Incubators; LinkedIn; Startup events; Kabani Tech clients
+- **Objections:** Already use another project tool; Price for a small team
+- **Offer:** HR + projects plan with automated stand-ups filling the Kanban board.
+- **First step:** Demo of a stand-up turning into Kanban cards.
 
-### Multi-site business manager (`multi_site_manager`)
+### Incubator or research foundation administrator (`incubator_admin`)
 
-Segment: Multi-site or larger businesses. Role: Operations or HR head. Audience: buyer (pays us).
+Segment: Incubators and research foundations. Role: CEO / admin head (buyer and channel). Audience: buyer (pays us).
 
-- **Goals:** One view of attendance across sites; Integration with existing systems
-- **Pains:** Each site reports differently
-- **Buying triggers:** Opening a new site; Group-level reporting needed
-- **Where to reach them:** Direct outreach; Referrals
-- **Objections:** Custom requirements; Data security
-- **Offer:** "OneIQ, Your Way" custom plan.
-- **First step:** Requirements call.
+- **Goals:** Attendance and payroll for staff and fellows; Visibility across many projects
+- **Pains:** Many projects and funders to report to; Mixed staff types
+- **Buying triggers:** New funding year; Audit or reporting need
+- **Where to reach them:** Direct visits; Startup ecosystem events; Reference: IIT Palakkad iHub Foundation
+- **Objections:** Procurement process; Data privacy
+- **Offer:** Combined version, plus an introduction offer for their incubated startups.
+- **First step:** Meeting with the admin head, with the iHub Foundation as a reference.
+
+### Team lead using stand-ups (`project_lead`)
+
+Segment: Startups and project teams. Role: Project manager or team lead (daily user). Audience: user, not a buyer (keep out of the sales pipeline).
+
+- **Goals:** Stand-ups in minutes; Board that is always up to date
+- **Pains:** Updating boards by hand; Status meetings
+- **Buying triggers:** New project
+- **Where to reach them:** Inside existing customers
+- **Offer:** Automated stand-ups that fill the Kanban board.
+- **First step:** Onboard their team during set-up.
 
 ## Customer journey
 
-New enquiry → Demo booked → Demo done → Trial → Proposal / quote → Won → Onboarding (data import, AT100 install) → First payroll run → Monthly check-in for 3 months → Renewal (year 2) → Add employees or upgrade
+New enquiry → Needs call → Demo done → Trial / device pilot → Quote sent → Decision pending → Won → Account set-up → Device installed & staff enrolled → First payroll run → Projects & stand-ups live → 30-day adoption check → Renewal → More employees, devices or the combined plan
 
 ## Returning customers
 
-A customer renewing, adding employees or terminals, or upgrading their plan.
+A customer renewing, adding employees or devices, moving from HR only to HR + projects, or opening a new location.
 
-- Renewal reminder 60 and 30 days ahead with usage summary
-- Upgrade offer when the team passes 15 employees
-- Named support contact
+- Renewal call 60 days before the date, with a usage summary
+- Loyalty price on renewal and on extra devices (assumption)
+- Priority support during payroll week
+- Offer the combined plan when they start running projects
 
 ## Cross-sell inside the group
 
-- Factories using OneIQ → Harmonica energy monitoring
-- Startups using OneIQ → Kabani Tech engineering
-- Training teams → Eventribe for workshops
+- MSME factories on OneIQ: Harmonica energy and machine monitoring
+- Startups on OneIQ with a hardware idea: Kabani Tech
+- Customers running trainings or events: Eventribe
 
 ## Marketing: to do
 
-- State the Startups plan billing period and the per-employee price on the website.
-- Partner with accountants and payroll consultants who serve MSMEs (referral fee).
-- Short videos: "payroll in 10 minutes", "fingerprint attendance with AT100".
-- Add social links, a FAQ page and one customer story.
+- Two clear landing pages: "Attendance & payroll for MSMEs" (with the device) and "HR + projects for startups" (with stand-ups and Kanban)
+- Case stories with permission: MR Industries (MSME) and IIT Palakkad iHub Foundation (combined)
+- Short videos: fingerprint punch to payslip; stand-up to Kanban
+- Industrial-estate field campaigns with a device demo kit
+- Incubator partnerships: offer for their startups
 
 ## Sales: to do
 
-- Book the demo within 24 hours of the enquiry; send a 2-line WhatsApp summary after it.
-- Offer a time-boxed trial with their real employee list.
-- Measure activation: the first payroll run within 30 days of going live.
+- Ask on the first call: employees, wage cycle, device, HR only or HR + projects
+- MSMEs: always demo the device on site; show a payslip built from their own sample data
+- Quote device, set-up and plan together
+- Book the first payroll run date before closing; the deal is not done until payroll runs
 
 ## Product: to do
 
-- Self-service sign-up for the MSME plan would cut sales effort for small teams.
-- Usage report per customer to support renewals.
+- Daily and weekly wage payroll must be one click (it is the reason MSMEs buy)
+- Usage health score per customer (punches, payroll runs, stand-ups) for renewals
+- Publish the startups plan billing period and the per-employee rate
+- WhatsApp payslips for workers
 
 ## Numbers to track
 
-- Demos per week
-- Demo to trial
-- Trial to paid
-- Activation within 30 days
+- Demos a week, by track
+- Demo to paid conversion
+- Days to first payroll run
+- Devices installed
 - Renewal rate
 - Employees on the platform
 
@@ -159,4 +215,5 @@ A customer renewing, adding employees or terminals, or upgrading their plan.
 - Startups plan price has no billing period.
 - Per-employee rate above 15 not stated.
 - No social links, FAQ page or customer stories.
+- The device variants (fingerprint, RFID, combined) are not explained.
 - Kabani's OneIQ page and oneiq.xyz describe the product with different emphasis; pick one reference.

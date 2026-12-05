@@ -15,7 +15,7 @@ const populate = [
   { path: 'owner', select: 'name avatarColor' },
   { path: 'account', select: 'name industry type' },
   { path: 'contact', select: 'firstName lastName email phone whatsapp' },
-  { path: 'firm', select: 'name shortName brandColor pipeline' },
+  { path: 'firm', select: 'name shortName brandColor pipeline useCases key terms delivery' },
 ];
 
 /** Kanban board: open + recently closed deals grouped by stage. */
@@ -111,6 +111,11 @@ router.patch(
     });
     emit('deal.stage_changed', { kind: 'deal', record: deal, before, user: req.user });
     if (stage === 'won') {
+      const first = company?.delivery?.[0];
+      if (first && !deal.delivery?.stage) {
+        deal.delivery = { stage: first.key, history: [{ stage: first.key, at: new Date(), by: req.user._id }] };
+        await deal.save();
+      }
       await onWon(deal, req.user);
       emit('deal.won', { kind: 'deal', record: deal, before, user: req.user });
     }
@@ -120,10 +125,36 @@ router.patch(
   }),
 );
 
-// Stage changes must go through /:id/stage so history, events and subscriptions stay consistent.
+/** After-sale track: move a won deal (project, subscription, event) through the company's delivery steps. */
+router.patch(
+  '/:id/delivery',
+  authorize('deals', 'update'),
+  asyncHandler(async (req, res) => {
+    const { stage } = z.object({ stage: z.string().min(1) }).parse(req.body);
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    if (!deal) throw notFound('Deal');
+    if (deal.stage !== 'won') throw badRequest('The after-sale track starts when the deal is won');
+    const company = await Company.findById(deal.firm).lean();
+    const step = (company?.delivery || []).find((d) => d.key === stage);
+    if (!step) throw badRequest(`Unknown step "${stage}"`);
+    if (deal.delivery?.stage !== stage) {
+      deal.delivery = { stage, history: [...(deal.delivery?.history || []), { stage, at: new Date(), by: req.user._id }] };
+      await deal.save();
+      await Activity.create({
+        firm: deal.firm, type: 'note', subject: `After-sale: ${step.label}`, deal: deal._id, account: deal.account,
+        owner: req.user._id, createdBy: req.user._id, done: true, system: true,
+      });
+    }
+    res.json(await deal.populate(populate));
+  }),
+);
+
+// Stage changes must go through /:id/stage (and the after-sale track through /:id/delivery)
+// so history, events and subscriptions stay consistent.
 router.patch('/:id', (req, _res, next) => {
   delete req.body.stage;
   delete req.body.stageHistory;
+  delete req.body.delivery;
   next();
 });
 
@@ -134,7 +165,7 @@ makeCrudRouter({
   router,
   populate,
   searchFields: ['name', 'nextStep'],
-  filterFields: ['stage', 'owner', 'account', 'contact', 'source', 'persona'],
+  filterFields: ['stage', 'owner', 'account', 'contact', 'source', 'persona', 'delivery.stage'],
 });
 
 export { onWon };

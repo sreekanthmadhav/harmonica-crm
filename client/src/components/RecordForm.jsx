@@ -93,9 +93,24 @@ export function FieldInput({ field, value, onChange, values }) {
   }
 }
 
-export function RecordForm({ fields, values, setValues, errors = {} }) {
+/** Turn the { custom: 'lead' } placeholder into the record company's own fields, stored under details.<key>. */
+export function expandFields(fields, company, values) {
+  return fields.flatMap((f) => {
+    if (!f.custom) return [f];
+    const co = values?.firm ? company.byId(values.firm) : company.company;
+    const defs = co?.fields?.[f.custom] || [];
+    if (!defs.length) return [];
+    return [
+      { section: f.title || 'Details' },
+      ...defs.map((d) => ({ name: `details.${d.key}`, label: d.label, type: d.type === 'text' ? undefined : d.type, options: d.options, hint: d.hint, checkboxLabel: d.checkboxLabel, half: d.type !== 'multi' })),
+    ];
+  });
+}
+
+export function RecordForm({ fields: rawFields, values, setValues, errors = {} }) {
   const { can } = useAuth();
   const company = useCompany();
+  const fields = expandFields(rawFields, company, values);
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-4">
       {fields.map((f, i) => {
@@ -143,6 +158,8 @@ export function RecordDrawer({ open, onClose, title, endpoint, fields, record, d
     try {
       const body = {};
       for (const f of fields) if (f.name) Object.assign(body, setPath(body, f.name, getPath(values, f.name)));
+      // Company-specific fields: keep every answer in details, including ones from another company's form.
+      if (fields.some((f) => f.custom)) body.details = { ...(values.details || {}) };
       const payload = transform ? transform(body, values) : body;
       const saved = record?._id ? await api.patch(`${endpoint}/${record._id}`, payload) : await api.post(endpoint, payload);
       toast(record?._id ? 'Saved' : 'Created');

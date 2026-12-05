@@ -25,6 +25,7 @@ serves the API and the built client on port 5000.
 | Area | Where | Notes |
 |---|---|---|
 | Companies and switcher | `models/Company.js`, `middleware/company.js`, `client/src/context/CompanyContext.jsx` | `X-Company` header; records carry `firm`. Accounts and contacts are shared across the group. |
+| Per-company sales set-up | `server/src/seed/setup.js` → `Company.terms`, `pipeline`, `delivery`, `leadSources`, `industries`, `useCases`, `fields` | Each business works differently: Kabani sells **projects** (idea → NDA → feasibility → proposal; after the sale: design → prototype → pilot → production), OneIQ sells **subscriptions** in two products (HR & payroll with fingerprint/RFID devices for MSMEs; HR + projects with automated stand-ups), Eventribe tracks **events** per organiser (drafted → published → registrations → event day; after: payout → report → next event). Company-specific questions are stored in `Lead.details` / `Deal.details` and carried from lead to deal on conversion. Won deals get an **after-sale track** (`Deal.delivery`, `PATCH /api/deals/:id/delivery`). |
 | Business profiles | `server/src/seed/profiles.js` → `Company.profile`; UI: **Customer profiles** page (view and edit) | Segments, personas (buyer / partner / user), qualification questions, journey, returning-customer treatment, cross-sell, marketing/sales/product to-dos, KPIs, website fixes. The same file generates `docs/business-profiles/*.md`. |
 | Personas on records | `Lead.persona`, `Deal.persona`, `Contact.persona` (persona `key`) | Options come from the record's company profile. Copied from lead to deal on conversion. A **persona playbook** (offer, first step, pains, objections, qualification questions) shows beside each lead and deal. |
 | Customer tiers | `services/customers.js` `refreshAccountStats` → `Account.tier`, `lifetimeValue`, `wonDeals`, `firmsBought`, `dormant` | Prospect, New customer, Repeat, Group customer, Key account, plus a Dormant flag (no contact for 90 days). Recomputed on deal won/lost and every 6 hours. |
@@ -49,7 +50,9 @@ recognition, duplicate leads, tiers, the radar's scoping, the relationship panel
 5. **Thresholds live in two small places.** Radar thresholds in `RULES` (`routes/attention.js`), tier rules in
    `tierFor` and `DORMANT_DAYS` (`services/customers.js`). The wording shown to people is in `CARE_RULES` and `TIERS`
    (`seed/profiles.js`): change both together.
-6. **The profile is a flexible document.** `Company.profile` is Mixed. Add sections freely; bump `PROFILE_VERSION` in
+6. **Set-up changes go through `SETUP_VERSION`.** When you rename stage or persona keys in `seed/setup.js`, add them
+   to `stageMap` / `PERSONA_MAP` and bump `SETUP_VERSION`; start-up moves existing deals and leads to the new keys once.
+7. **The profile is a flexible document.** `Company.profile` is Mixed. Add sections freely; bump `PROFILE_VERSION` in
    `seed/profiles.js` when existing databases should receive new personas.
 
 ## 4. Roadmap for the scaled-up version
@@ -88,8 +91,9 @@ Ordered by value to the business. Each item names what done looks like.
 
 ### Phase 4: platform
 - Profile history: who changed a profile and when (the editor on the Customer profiles page saves in place today).
-- Per-company custom fields (Harmonica site data, Kabani project specs, OneIQ headcount, Eventribe event stats)
-  instead of the Harmonica-specific fields on leads and accounts.
+- An editor for the per-company set-up (fields, sources, after-sale steps) in the Companies page; today it is edited
+  in `seed/setup.js`. Move Harmonica's built-in energy fields on leads and accounts into its `fields` too.
+- Eventribe: create organiser leads automatically from sign-ups and sync each event's ticket numbers into its deal.
 - Audit log, soft delete, data export, backups; SSO; mobile-friendly field app for site visits.
 - Job queue (BullMQ or similar) instead of the in-process worker when running more than one API instance.
 

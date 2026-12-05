@@ -32,6 +32,13 @@ const dealSchema = new mongoose.Schema(
     amountOverride: Number,
     currency: { type: String, default: 'INR' },
     persona: { type: String, index: true },
+    // Company-specific fields (Company.fields.deal), e.g. project phase, devices, event date.
+    details: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    // After-sale track (Company.delivery): where a won project / subscription / event is now.
+    delivery: {
+      stage: String,
+      history: [{ _id: false, stage: String, at: Date, by: { type: ObjectId, ref: 'User' } }],
+    },
     useCases: [String],
     sites: Number,
     devices: Number,

@@ -5,7 +5,7 @@ import { registerAutomationListeners } from './automation/engine.js';
 import { startWorker } from './automation/worker.js';
 import { seedDatabase } from './seed/seedDatabase.js';
 import { syncCompanies } from './seed/companies.js';
-import { Company, Product } from './models/index.js';
+import { Company, Product, Deal, Lead } from './models/index.js';
 import { refreshAllAccounts, migrateLegacyCustomerFields } from './services/customers.js';
 
 async function main() {
@@ -16,7 +16,7 @@ async function main() {
     if (!res.skipped) console.log('Empty database: loaded demo data (password Harmonica@123)');
   }
   // Add any missing group company and fill missing profile sections. Never deletes or overwrites edits.
-  const sync = await syncCompanies({ Company, Product });
+  const sync = await syncCompanies({ Company, Product, Deal, Lead });
   if (sync.created.length) console.log(`Added companies: ${sync.created.join(', ')}`);
   if (sync.updated.length) console.log(`Filled profiles for: ${sync.updated.join(', ')}`);
   await migrateLegacyCustomerFields();

@@ -175,6 +175,7 @@ export default function Profiles() {
             <div><Kicker>Why customers buy</Kicker><Bullets items={p.valueProps} /></div>
             <div><Kicker icon={HelpCircle}>Qualification questions</Kicker><Bullets items={p.qualification} ordered /></div>
           </div>
+          {p.referenceCustomers?.length > 0 && <div className="mt-4"><Kicker>Reference customers</Kicker><Bullets items={p.referenceCustomers} /></div>}
           {p.note && <p className="mt-4 text-[12.5px] text-neutral-500 italic">{p.note}</p>}
         </div>
         <div className="card p-5 space-y-4 text-[13px]">
@@ -184,6 +185,24 @@ export default function Profiles() {
           <div><Kicker icon={Gauge}>KPIs</Kicker><div className="flex flex-wrap gap-1">{(p.kpis || []).map((k) => <Badge key={k}>{k}</Badge>)}</div></div>
         </div>
       </div>
+
+      {(c.pipeline?.length > 0 || c.delivery?.length > 0) && (
+        <div className="card p-5 mb-4 grid md:grid-cols-2 gap-5">
+          <div>
+            <Kicker icon={Target}>How a {(c.terms?.deal || 'deal').toLowerCase()} moves in the CRM</Kicker>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[12.5px]">
+              {c.pipeline.map((st) => <span key={st.key} className="rounded-md border border-neutral-200 px-2 py-0.5">{st.label}</span>)}
+              <span className="rounded-md border px-2 py-0.5 bg-emerald-50 border-emerald-200 text-emerald-800">Won</span>
+            </div>
+          </div>
+          <div>
+            <Kicker icon={Repeat}>After the sale</Kicker>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[12.5px]">
+              {(c.delivery || []).map((d, i) => <span key={d.key} className="rounded-md border border-emerald-200 bg-emerald-50/50 px-2 py-0.5"><span className="text-neutral-400 mr-1">{i + 1}</span>{d.label}</span>)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {p.journey?.length > 0 && (
         <div className="card p-5 mb-4">
