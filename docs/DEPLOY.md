@@ -4,8 +4,8 @@ Two ways are ready in this repository:
 
 - **Vercel + MongoDB Atlas** (`vercel.json`, `api/index.mjs`): the web app is served as static files and the API runs as
   a Vercel function. The always-on worker is replaced by a scheduled call to `/api/cron/tick`.
-- **Render + MongoDB Atlas** (`docs/render.yaml`): runs the existing Docker container unchanged. (It is kept out of the
-  repository root because Vercel otherwise detects it and offers a "Services" project, which leaves out the API.)
+- **Render + MongoDB Atlas**: runs the existing Docker container unchanged. (The Render blueprint is in section B, not
+  in a `render.yaml` file, because Vercel detects that file and offers a "Services" project that leaves out the API.)
 
 Both need a MongoDB database online. MongoDB Atlas has a free tier.
 
@@ -62,8 +62,31 @@ Every push to `main` redeploys the site. Pull requests get their own preview add
 
 ## B. Render (Docker, no changes)
 1. Create the Atlas database as in A.1.
-2. Sign up at https://render.com with GitHub, then **New > Blueprint**, pick the repository and set the Blueprint path to
-   `docs/render.yaml`.
+2. Sign up at https://render.com with GitHub. Either create a **New > Web Service** from the repository with runtime
+   Docker and health check `/api/health`, or save the blueprint below as `render.yaml` in the repository root and use
+   **New > Blueprint** (remove the file again before using Vercel):
+
+```yaml
+# Render Blueprint: one web service running the Docker image (API + built client).
+# The database is MongoDB Atlas: paste its connection string as MONGO_URI when Render asks.
+services:
+  - type: web
+    name: kabani-group-crm
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_ON_START
+        value: "true"
+      - key: CLIENT_ORIGIN
+        sync: false
+```
+
 3. Paste the Atlas string as `MONGO_URI` and the site address as `CLIENT_ORIGIN`. `JWT_SECRET` is generated.
 4. Free Render services sleep after about 15 minutes without visits (the next visit takes up to a minute, and
    follow-ups pause while asleep). A paid instance stays awake.
