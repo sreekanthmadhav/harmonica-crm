@@ -333,6 +333,75 @@ test('an older database gets the new pipelines, with deals and personas moved to
   assert.equal((await Company.findById(kb._id).lean()).profile.summary, 'Edited after upgrade');
 });
 
+test('call scripts: starters per company, minor and major versions, one live version, publish rights', async () => {
+  const cos = (await call('director', 'GET', '/companies')).body.data;
+  const oneiq = cos.find((c) => c.name === 'OneIQ');
+  const list = (await call('director', 'GET', '/scripts', null)).body.data;
+  assert.ok(list.length >= 1);
+  const saved = harmonicaId;
+  harmonicaId = oneiq._id;
+  try {
+    const mine = (await call('director', 'GET', '/scripts')).body.data;
+    assert.ok(mine.length >= 3 && mine.every((s) => s.status === 'live' && s.version === '1.0'));
+    const msme = mine.find((s) => s.title.startsWith('MSME'));
+    assert.ok(msme.products.length >= 2, 'linked to product variants');
+
+    // A OneIQ MSME lead gets the MSME script first.
+    const lead = (await call('director', 'POST', '/leads', { firstName: 'Script', company: 'Script Test Works', persona: 'msme_owner' })).body;
+    const sug = (await call('director', 'GET', `/scripts/suggest?lead=${lead._id}`)).body;
+    assert.equal(sug.data[0].title, msme.title);
+
+    // Live versions cannot be edited in place.
+    assert.equal((await call('director', 'PATCH', `/scripts/${msme._id}`, { summary: 'x' })).status, 400);
+    // Sales can suggest a minor version but not publish it.
+    const v11 = await call('sales3', 'POST', `/scripts/${msme._id}/versions`, { bump: 'minor', changeNote: 'Shorter opening' });
+    assert.equal(v11.status, 201);
+    assert.equal(v11.body.version, '1.1');
+    assert.equal(v11.body.status, 'draft');
+    assert.equal(v11.body.sections.length, msme.sections.length, 'content carried over');
+    assert.equal((await call('sales3', 'POST', `/scripts/${v11.body._id}/publish`)).status, 403);
+    assert.equal((await call('director', 'PATCH', `/scripts/${v11.body._id}`, { summary: 'Edited draft' })).body.summary, 'Edited draft');
+    let row = (await call('director', 'GET', '/scripts')).body.data.find((s) => String(s.family) === String(msme.family));
+    assert.equal(row.version, '1.0');
+    assert.equal(row.draft.version, '1.1');
+
+    assert.equal((await call('director', 'POST', `/scripts/${v11.body._id}/publish`)).status, 200);
+    const v2 = (await call('director', 'POST', `/scripts/${msme._id}/versions`, { bump: 'major', title: 'MSME payroll call v2', publish: true })).body;
+    assert.equal(v2.version, '2.0');
+    const versions = (await call('director', 'GET', `/scripts/${v2._id}/versions`)).body.data;
+    assert.deepEqual(versions.map((v) => `${v.version}:${v.status}`), ['2.0:live', '1.1:retired', '1.0:retired']);
+    row = (await call('director', 'GET', '/scripts')).body.data.find((s) => String(s.family) === String(msme.family));
+    assert.equal(row.version, '2.0');
+    assert.equal(row.versionCount, 3);
+
+    // A brand-new script for one product.
+    const created = await call('marketing', 'POST', '/scripts', { title: 'Device-only upsell', purpose: 'follow_up', products: [msme.products[0]._id], publish: true });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.status, 'live');
+    assert.equal((await call('sales3', 'DELETE', `/scripts/${created.body._id}`)).status, 400, 'live versions are not deleted');
+  } finally {
+    harmonicaId = saved;
+  }
+});
+
+test('sample data: ten customers load once, show the full journey, and remove cleanly', async () => {
+  const leadsBefore = await Lead.countDocuments();
+  assert.equal((await call('sales', 'POST', '/sample-data')).status, 403);
+  const r = await call('director', 'POST', '/sample-data');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.loaded, 10);
+  assert.equal(await Lead.countDocuments({ tags: 'sample' }), 10);
+  const won = await Deal.find({ tags: 'sample', stage: 'won' }).lean();
+  assert.equal(won.length, 3);
+  assert.ok(won.every((d) => d.delivery?.stage));
+  assert.ok((await Deal.countDocuments({ tags: 'sample' })) === 7);
+  assert.equal((await call('director', 'POST', '/sample-data')).body.skipped, true);
+  const del = await call('director', 'DELETE', '/sample-data');
+  assert.equal(del.body.leads, 10);
+  assert.equal(await Lead.countDocuments(), leadsBefore);
+  assert.equal(await Deal.countDocuments({ tags: 'sample' }), 0);
+});
+
 // Keep last: it removes and re-adds a company.
 test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
   const before = await Company.countDocuments();

@@ -22,6 +22,8 @@ import integrationRoutes from './routes/integrations.js';
 import dashboardRoutes from './routes/dashboard.js';
 import miscRoutes from './routes/misc.js';
 import attentionRoutes from './routes/attention.js';
+import scriptRoutes from './routes/scripts.js';
+import sampleRoutes from './routes/sample.js';
 
 export function createApp() {
   const app = express();
@@ -53,6 +55,8 @@ export function createApp() {
   api.use('/messages', messageRoutes);
   api.use('/dashboard', dashboardRoutes);
   api.use('/attention', attentionRoutes);
+  api.use('/scripts', scriptRoutes);
+  api.use('/sample-data', sampleRoutes);
   api.use('/', miscRoutes);
   app.use('/api', api);
   app.use('/api', notFoundHandler);

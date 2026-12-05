@@ -26,7 +26,7 @@ function Bullets({ items, ordered }) {
   return <L className={`text-[13px] text-neutral-700 space-y-1 pl-4 ${ordered ? 'list-decimal' : 'list-disc'}`}>{items.map((x) => <li key={x}>{x}</li>)}</L>;
 }
 
-function Persona({ p }) {
+function Persona({ p, onEdit, onRemove }) {
   const [label, cls] = AUDIENCE[p.audience || 'buyer'];
   return (
     <div className="card p-4 flex flex-col">
@@ -37,6 +37,8 @@ function Persona({ p }) {
           <div className="text-[12px] text-neutral-500">{[p.role, p.segment].filter(Boolean).join(' · ')}</div>
         </div>
         <Badge className={cls}>{label}</Badge>
+        {onEdit && <button className="btn-ghost h-7 px-1.5" title="Edit persona" onClick={onEdit}><Pencil size={14} /></button>}
+        {onRemove && <button className="btn-ghost h-7 px-1.5" title="Remove persona" onClick={onRemove}><Trash2 size={14} /></button>}
       </div>
       {p.description && <p className="text-[13px] text-neutral-700 mt-3">{p.description}</p>}
       <div className="grid sm:grid-cols-2 gap-x-4">
@@ -112,6 +114,7 @@ function Editor({ company, onClose, onSaved }) {
             </div>
             <Field label="Role"><input className="input" value={x.role || ''} onChange={(e) => setPersona(i, { role: e.target.value })} /></Field>
             <Field label="Segment"><input className="input" value={x.segment || ''} onChange={(e) => setPersona(i, { segment: e.target.value })} /></Field>
+            <Field label="Who they are" className="col-span-2"><textarea className="input" rows={2} value={x.description || ''} onChange={(e) => setPersona(i, { description: e.target.value })} /></Field>
             {[['goals', 'What they want'], ['pains', 'What hurts'], ['triggers', 'Buying triggers'], ['objections', 'Objections'], ['channels', 'Where to reach them']].map(([k, l]) => (
               <Field key={k} label={l}><textarea className="input" rows={3} value={lines(x[k])} onChange={(e) => setPersona(i, { [k]: unlines(e.target.value) })} /></Field>
             ))}
@@ -125,15 +128,73 @@ function Editor({ company, onClose, onSaved }) {
   );
 }
 
+const PERSONA_LISTS = [['goals', 'What they want'], ['pains', 'What hurts'], ['triggers', 'Buying triggers'], ['objections', 'Objections'], ['channels', 'Where to reach them']];
+
+/** Add or edit one persona of one company. */
+function PersonaEditor({ company, index, onClose, onSaved }) {
+  const toast = useToast();
+  const all = company.profile?.personas || [];
+  const [x, setX] = useState(() => (index == null ? { name: '', audience: 'buyer' } : { ...all[index] }));
+  const set = (patch) => setX({ ...x, ...patch });
+  const save = async () => {
+    if (!x.name?.trim()) return toast('Give the persona a name', 'error');
+    const personas = index == null ? [...all, x] : all.map((p, j) => (j === index ? x : p));
+    try {
+      await api.patch(`/companies/${company._id}`, { profile: { ...(company.profile || {}), personas } });
+      toast(index == null ? 'Persona added' : 'Persona saved');
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  return (
+    <Drawer open onClose={onClose} width="max-w-2xl" title={index == null ? `New persona for ${company.shortName || company.name}` : `Edit persona: ${all[index]?.name}`}
+      subtitle="One item per line in the lists. The persona can then be picked on leads, deals, contacts and call scripts."
+      footer={<><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={save}>Save</button></>}>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Name"><input className="input" value={x.name || ''} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Plant owner, 50–200 staff" /></Field>
+        <Field label="Audience">
+          <select className="input" value={x.audience || 'buyer'} onChange={(e) => set({ audience: e.target.value })}>
+            <option value="buyer">Buyer</option><option value="partner">Partner</option><option value="user">User, not buyer</option>
+          </select>
+        </Field>
+        <Field label="Role"><input className="input" value={x.role || ''} onChange={(e) => set({ role: e.target.value })} placeholder="e.g. Decides and pays" /></Field>
+        <Field label="Segment"><input className="input" value={x.segment || ''} onChange={(e) => set({ segment: e.target.value })} /></Field>
+        <Field label="Who they are" className="col-span-2"><textarea className="input" rows={2} value={x.description || ''} onChange={(e) => set({ description: e.target.value })} /></Field>
+        {PERSONA_LISTS.map(([k, l]) => (
+          <Field key={k} label={l}><textarea className="input" rows={3} value={lines(x[k])} onChange={(e) => set({ [k]: unlines(e.target.value) })} /></Field>
+        ))}
+        <Field label="First step"><input className="input" value={x.firstStep || ''} onChange={(e) => set({ firstStep: e.target.value })} /></Field>
+        <Field label="Lead with (offer)" className="col-span-2"><input className="input" value={x.offer || ''} onChange={(e) => set({ offer: e.target.value })} /></Field>
+      </div>
+    </Drawer>
+  );
+}
+
 export default function Profiles() {
   const { can } = useAuth();
   const { companies, company: selected, reload } = useCompany();
   const [pick, setPick] = useState(selected?._id || companies[0]?._id);
   const [editing, setEditing] = useState(false);
+  const [personaEdit, setPersonaEdit] = useState(null);
+  const toast = useToast();
   const c = companies.find((x) => x._id === pick) || companies[0];
   if (!c) return <Empty title="No companies yet" />;
   const p = c.profile || {};
   const rc = p.returningCustomers || {};
+  const canEdit = can('companies', 'update');
+  const removePersona = async (i) => {
+    const x = p.personas[i];
+    if (!window.confirm(`Remove the persona "${x.name}" from ${c.name}? Leads and deals that use it keep the label.`)) return;
+    try {
+      await api.patch(`/companies/${c._id}`, { profile: { ...p, personas: p.personas.filter((_, j) => j !== i) } });
+      toast('Persona removed');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
   return (
     <div>
       <PageHeader kicker="Sell" title="Customer profiles" subtitle="Who each company sells to, how we win them, and how we keep them. Read this before the first call."
@@ -218,9 +279,16 @@ export default function Profiles() {
         </div>
       )}
 
-      <div className="kicker mb-2 mt-6">Personas</div>
+      <div className="flex items-center justify-between mb-2 mt-6">
+        <div className="kicker">Personas ({p.personas?.length || 0})</div>
+        {canEdit && <button className="btn-outline btn-sm" onClick={() => setPersonaEdit({ index: null })}><Plus size={14} /> Add persona</button>}
+      </div>
       {p.personas?.length ? (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{p.personas.map((x) => <Persona key={x.key} p={x} />)}</div>
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{p.personas.map((x, i) => (
+          <Persona key={x.key || i} p={x}
+            onEdit={canEdit ? () => setPersonaEdit({ index: i }) : undefined}
+            onRemove={canEdit ? () => removePersona(i) : undefined} />
+        ))}</div>
       ) : <Empty title="No personas yet" hint="Add the people who buy from this company." />}
 
       <div className="kicker mb-2 mt-6">To-dos and cross-sell</div>
@@ -234,6 +302,7 @@ export default function Profiles() {
       )}
 
       {editing && <Editor company={c} onClose={() => setEditing(false)} onSaved={reload} />}
+      {personaEdit && <PersonaEditor company={c} index={personaEdit.index} onClose={() => setPersonaEdit(null)} onSaved={reload} />}
     </div>
   );
 }

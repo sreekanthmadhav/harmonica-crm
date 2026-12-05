@@ -52,6 +52,8 @@ const companySchema = new mongoose.Schema(
     fields: { type: mongoose.Schema.Types.Mixed, default: () => ({ lead: [], deal: [] }) },
     delivery: [{ _id: false, key: String, label: String }],
     setupVersion: { type: Number, default: 0 },
+    // When the starter call scripts were added (once; scripts deleted later are not added back).
+    starterScriptsAt: Date,
     sortOrder: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
   },

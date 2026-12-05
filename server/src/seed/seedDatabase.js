@@ -1,5 +1,5 @@
-import { User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message, Company } from '../models/index.js';
-import { createCompanies } from './companies.js';
+import { User, Lead, Account, Contact, Product, Deal, Activity, Subscription, Campaign, Automation, Message, Company, CallScript } from '../models/index.js';
+import { createCompanies, addStarterScripts } from './companies.js';
 import { matchExistingCustomer, refreshAccountStats } from '../services/customers.js';
 import * as D from './data.js';
 
@@ -133,6 +133,7 @@ export async function seedDatabase({ force = false } = {}) {
   await Message.insertMany(msgs);
 
   await seedOtherCompanies({ CO, U, A, C });
+  await addStarterScripts({ Company, Product, CallScript });
   for (const a of Object.values(A)) await refreshAccountStats(a._id);
 
   const counts = {

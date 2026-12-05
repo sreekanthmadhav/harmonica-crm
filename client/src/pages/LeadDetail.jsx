@@ -9,6 +9,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
+import { CallScriptButton } from '../components/CallScripts.jsx';
 import { Avatar, Badge, InfoRow, Modal, PageHeader, PageLoader, Section, StatusBadge, Empty } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { leadFields } from '../lib/schemas.js';
@@ -67,6 +68,7 @@ export default function LeadDetail() {
         actions={
           <>
             {can('leads', 'delete') && <button className="btn-ghost" onClick={remove}><Trash2 size={15} /></button>}
+            {can('scripts', 'read') && <CallScriptButton lead={lead._id} />}
             {can('leads', 'update') && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
             {!converted && can('leads', 'convert') && <button className="btn-primary" onClick={() => { setDealName(`${lead.company || lead.name}: ${lead.useCases?.[0] || 'New deal'}`); setConvert(true); }}><ArrowRightLeft size={15} /> Convert</button>}
           </>

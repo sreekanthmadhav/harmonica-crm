@@ -6,6 +6,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
+import { CallScriptButton } from '../components/CallScripts.jsx';
 import { Avatar, Badge, InfoRow, PageHeader, PageLoader, Section, Empty, Modal } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { dealFields } from '../lib/schemas.js';
@@ -152,6 +153,7 @@ export default function DealDetail() {
         subtitle={<><CompanyTag company={deal.firm} />{deal.firm && ' · '}{deal.account && <Link to={`/accounts/${deal.account._id}`} className="hover:underline">{deal.account.name}</Link>}{deal.contact && <> · {personName(deal.contact)}</>}</>}
         actions={<>
           {can('deals', 'delete') && <button className="btn-ghost" onClick={async () => { if (window.confirm('Delete deal?')) { await api.del(`/deals/${id}`); nav('/deals'); } }}><Trash2 size={15} /></button>}
+          {can('scripts', 'read') && <CallScriptButton deal={deal._id} />}
           {canEdit && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
         </>} />
       <StageStepper deal={deal} stages={stages} onMove={move} canEdit={canEdit} />

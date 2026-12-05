@@ -1,3 +1,4 @@
+import { STARTER_SCRIPTS } from './scripts.js';
 import { PROFILES, fillProfile, profileKeyFor } from './profiles.js';
 import { SETUP, SETUP_VERSION, PERSONA_MAP } from './setup.js';
 
@@ -202,4 +203,28 @@ export async function syncCompanies({ Company, Product, Deal, Lead }) {
     }
   }
   return { created, updated };
+}
+
+/**
+ * Adds the starter call scripts (seed/scripts.js) to each group company once, as live version 1.0.
+ * A company that already has scripts, or got the starters before, is left alone.
+ */
+export async function addStarterScripts({ Company, Product, CallScript }) {
+  const added = [];
+  for (const c of await Company.find({ starterScriptsAt: null }).lean()) {
+    const key = profileKeyFor(c) || c.key;
+    const list = STARTER_SCRIPTS[key];
+    if (!list) continue;
+    if (!(await CallScript.countDocuments({ firm: c._id }))) {
+      const products = await Product.find({ firm: c._id }).select('sku').lean();
+      const idOf = Object.fromEntries(products.map((p) => [p.sku, p._id]));
+      for (const { products: skus, ...rest } of list) {
+        const s = new CallScript({ ...rest, firm: c._id, products: skus.map((k) => idOf[k]).filter(Boolean), major: 1, minor: 0, status: 'live', publishedAt: new Date(), changeNote: 'Starter script' });
+        await s.save();
+      }
+      added.push(c.name);
+    }
+    await Company.updateOne({ _id: c._id }, { $set: { starterScriptsAt: new Date() } });
+  }
+  return added;
 }

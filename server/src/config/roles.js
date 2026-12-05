@@ -55,34 +55,34 @@ export const PERMISSIONS = {
     dashboard: R, companies: ALL, leads: [...ALL, 'convert', 'export'], accounts: [...ALL, 'export'],
     contacts: [...ALL, 'export'], deals: [...ALL, 'export'], activities: ALL,
     products: ALL, subscriptions: ALL, campaigns: ALL, automations: ALL,
-    messages: [...RW], users: RW, integrations: R, reports: R,
+    messages: [...RW], users: RW, integrations: R, reports: R, scripts: [...ALL, 'publish'],
   },
   admin: {
     dashboard: R, companies: ALL, leads: [...ALL, 'convert', 'export'], accounts: [...ALL, 'export'],
     contacts: [...ALL, 'export'], deals: [...ALL, 'export'], activities: ALL,
     products: ALL, subscriptions: ALL, campaigns: ALL, automations: ALL,
-    messages: RW, users: [...ALL, 'manage'], integrations: [...R, 'update'], reports: R,
+    messages: RW, users: [...ALL, 'manage'], integrations: [...R, 'update'], reports: R, scripts: [...ALL, 'publish'],
   },
   bdm: {
     dashboard: R, companies: R, leads: [...ALL, 'convert', 'export'], accounts: [...RW, 'export'],
     contacts: [...RW, 'export'], deals: [...RW, 'export'], activities: ALL,
     products: R, subscriptions: RW, campaigns: R, automations: R,
-    messages: RW, users: R, integrations: R, reports: R,
+    messages: RW, users: R, integrations: R, reports: R, scripts: [...RW, 'publish'],
   },
   sales: {
     dashboard: R, companies: R, leads: [...RW, 'convert'], accounts: RW, contacts: RW, deals: RW,
     activities: ALL, products: R, subscriptions: R, campaigns: R, automations: R,
-    messages: RW, users: R, integrations: [], reports: [],
+    messages: RW, users: R, integrations: [], reports: [], scripts: RW,
   },
   marketing: {
     dashboard: R, companies: R, leads: [...ALL, 'export'], accounts: R, contacts: [...RW, 'export'],
     deals: R, activities: RW, products: R, subscriptions: R, campaigns: ALL,
-    automations: ALL, messages: RW, users: R, integrations: R, reports: R,
+    automations: ALL, messages: RW, users: R, integrations: R, reports: R, scripts: [...ALL, 'publish'],
   },
   support: {
     dashboard: R, companies: R, leads: R, accounts: RW, contacts: RW, deals: R, activities: ALL,
     products: R, subscriptions: [...RW], campaigns: R, automations: R,
-    messages: RW, users: R, integrations: [], reports: R,
+    messages: RW, users: R, integrations: [], reports: R, scripts: RW,
   },
 };
 

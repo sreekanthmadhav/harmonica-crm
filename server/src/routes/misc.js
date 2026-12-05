@@ -7,6 +7,7 @@ import { can, ROLES, PERMISSIONS } from '../config/roles.js';
 import * as pipeline from '../config/pipeline.js';
 import { TRIGGER_EVENTS } from '../models/Automation.js';
 import { SOURCE_LABELS } from '../seed/setup.js';
+import { SCRIPT_PURPOSES } from '../models/CallScript.js';
 import { badRequest, forbidden, notFound } from '../utils/httpError.js';
 
 const router = Router();
@@ -26,6 +27,7 @@ router.get('/meta', (_req, res) => {
     channels: pipeline.CHANNELS,
     triggerEvents: TRIGGER_EVENTS,
     sourceLabels: SOURCE_LABELS,
+    scriptPurposes: SCRIPT_PURPOSES,
   });
 });
 

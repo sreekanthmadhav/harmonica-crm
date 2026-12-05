@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Plus, Pencil, Globe, ArrowUp, ArrowDown, Trash2, Package, Users2, KanbanSquare } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Pencil, Globe, ArrowUp, ArrowDown, Trash2, Package, Users2, KanbanSquare, FlaskConical } from 'lucide-react';
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -78,6 +78,44 @@ function Editor({ value, onClose, onSaved }) {
   );
 }
 
+/** Ten sample customers across the companies, to learn the CRM with. Loads once; removes in one click. */
+function SampleData() {
+  const toast = useToast();
+  const { can } = useAuth();
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.get('/sample-data').then(setStatus).catch(() => setStatus(null));
+  useEffect(() => { load(); }, []);
+  if (!status) return null;
+  const run = async (fn, msg) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast(msg);
+      await load();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card p-4 mb-5 flex flex-wrap items-center gap-3">
+      <span className="h-9 w-9 rounded-lg bg-violet-50 text-violet-700 grid place-items-center"><FlaskConical size={18} /></span>
+      <div className="flex-1 min-w-[240px] text-[13.5px]">
+        <div className="font-semibold">Sample customers</div>
+        <div className="text-neutral-600">
+          {status.loaded
+            ? `${status.loaded} sample customers are loaded, tagged "sample". Each is at a different step: new lead, call booked, demo, pilot, won and after the sale.`
+            : `Load ${status.customers} made-up customers across the companies, with their leads, deals and next tasks, to see how a customer moves through the CRM. Your real data is not touched.`}
+        </div>
+      </div>
+      {!status.loaded && <button className="btn-primary" disabled={busy} onClick={() => run(() => api.post('/sample-data'), 'Sample customers loaded')}>Load sample customers</button>}
+      {status.loaded > 0 && can('companies', 'delete') && <button className="btn-outline" disabled={busy} onClick={() => window.confirm('Remove every sample customer, lead, deal and task?') && run(() => api.del('/sample-data'), 'Sample data removed')}><Trash2 size={14} /> Remove sample data</button>}
+    </div>
+  );
+}
+
 export default function Companies() {
   const { can } = useAuth();
   const { reload: reloadSwitcher, setCurrent } = useCompany();
@@ -89,6 +127,7 @@ export default function Companies() {
     <div>
       <PageHeader kicker="Admin" title="Companies" subtitle="The businesses in the group. Each has its own products & services, pipeline stages, campaigns and automations. Customers (accounts and contacts) are shared."
         actions={can('companies', 'create') && <button className="btn-primary" onClick={() => setEditing(BLANK)}><Plus size={16} /> Add company</button>} />
+      <SampleData />
       <div className="grid md:grid-cols-2 gap-4">
         {data.data.map((c) => (
           <div key={c._id} className={`card overflow-hidden ${c.active ? '' : 'opacity-50'}`}>
