@@ -4,7 +4,8 @@ Two ways are ready in this repository:
 
 - **Vercel + MongoDB Atlas** (`vercel.json`, `api/index.mjs`): the web app is served as static files and the API runs as
   a Vercel function. The always-on worker is replaced by a scheduled call to `/api/cron/tick`.
-- **Render + MongoDB Atlas** (`render.yaml`): runs the existing Docker container unchanged.
+- **Render + MongoDB Atlas** (`docs/render.yaml`): runs the existing Docker container unchanged. (It is kept out of the
+  repository root because Vercel otherwise detects it and offers a "Services" project, which leaves out the API.)
 
 Both need a MongoDB database online. MongoDB Atlas has a free tier.
 
@@ -61,7 +62,8 @@ Every push to `main` redeploys the site. Pull requests get their own preview add
 
 ## B. Render (Docker, no changes)
 1. Create the Atlas database as in A.1.
-2. Sign up at https://render.com with GitHub, then **New > Blueprint** and pick the repository; Render reads `render.yaml`.
+2. Sign up at https://render.com with GitHub, then **New > Blueprint**, pick the repository and set the Blueprint path to
+   `docs/render.yaml`.
 3. Paste the Atlas string as `MONGO_URI` and the site address as `CLIENT_ORIGIN`. `JWT_SECRET` is generated.
 4. Free Render services sleep after about 15 minutes without visits (the next visit takes up to a minute, and
    follow-ups pause while asleep). A paid instance stays awake.
