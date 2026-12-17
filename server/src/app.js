@@ -26,6 +26,7 @@ import scriptRoutes from './routes/scripts.js';
 import sampleRoutes from './routes/sample.js';
 import importRoutes from './routes/import.js';
 import cronRoutes from './routes/cron.js';
+import { publicSchedule, installSchedule } from './routes/installSchedule.js';
 
 export function createApp() {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/cron', cronRoutes); // its own secret, for scheduled jobs on serverless hosting
   app.use('/api/integrations', integrationRoutes); // has its own auth (webhooks are public)
+  app.use('/api/public/schedule', publicSchedule); // customer link, checked by its key
 
   const api = express.Router();
   api.use(authenticate);
@@ -61,6 +63,7 @@ export function createApp() {
   api.use('/scripts', scriptRoutes);
   api.use('/sample-data', sampleRoutes);
   api.use('/import', importRoutes);
+  api.use('/install-schedule', installSchedule);
   api.use('/', miscRoutes);
   app.use('/api', api);
   app.use('/api', notFoundHandler);

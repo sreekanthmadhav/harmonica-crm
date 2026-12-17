@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users2, Building2, Contact2, KanbanSquare, CheckSquare, Repeat, Package, Megaphone,
-  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, Radar, BookUser, ScrollText,
+  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, Radar, BookUser, ScrollText, CalendarClock,
 } from 'lucide-react';
 import CompanySwitcher from './CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
@@ -27,6 +27,7 @@ const NAV = [
     { to: '/scripts', label: 'Call scripts', icon: ScrollText, res: 'scripts' },
   ] },
   { group: 'Grow', items: [
+    { to: '/install-schedule', label: 'Install schedule', icon: CalendarClock, res: 'deals' },
     { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, res: 'subscriptions' },
     { to: '/campaigns', label: 'Campaigns', icon: Megaphone, res: 'campaigns' },
     { to: '/automations', label: 'Automations', icon: Workflow, res: 'automations' },
