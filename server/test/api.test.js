@@ -471,6 +471,39 @@ test('scheduled jobs endpoint needs the cron secret', async () => {
   if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
 });
 
+test('install schedule: public link needs its key, saves dates and renamed points, team sees them', async () => {
+  const { siteKey } = await import('../src/routes/installSchedule.js');
+  const k = siteKey('ahalya');
+  const pub = (method, query, body) => fetch(`${base}/public/schedule/ahalya${query}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  assert.equal((await pub('GET', '?k=wrong')).status, 403);
+  assert.equal((await pub('GET', '')).status, 403);
+  const open = await pub('GET', `?k=${k}`);
+  assert.equal(open.status, 200);
+  assert.equal((await open.json()).site.substations.length, 4);
+
+  const body = { substation: 'asset', filledBy: { name: 'Site in-charge', phone: '9000000000' }, slots: [
+    { meter: 'M3', date: '2027-01-05', time: '10:30', shutdown: true, note: 'Needs principal approval' },
+    { meter: 'M4', name: 'Pharmacy Block A', date: '2027-01-05', time: '11:00' },
+    { meter: 'M5', name: 'Pharmacy College 2', date: '', time: '' },
+  ] };
+  assert.equal((await pub('POST', `?k=${k}`, body)).status, 200);
+  assert.equal((await pub('POST', `?k=${k}`, { ...body, slots: [{ meter: 'M99', date: '2027-01-05', time: '10:00' }] })).status, 400);
+  assert.equal((await pub('POST', `?k=${k}`, { ...body, slots: [{ meter: 'M3', date: '5/1/27', time: '10:00' }] })).status, 400);
+  assert.equal((await pub('POST', `?k=x`, body)).status, 403);
+
+  assert.equal((await call('director', 'GET', '/install-schedule')).body.data[0].scheduled, 2);
+  const view = await call('director', 'GET', '/install-schedule/ahalya');
+  assert.equal(view.status, 200);
+  assert.equal(view.body.nodes.length, 50);
+  assert.ok(view.body.link.endsWith(k));
+  const m3 = view.body.nodes.find((n) => n.substation === 'asset' && n.meter === 'M3');
+  assert.equal(m3.slot.shutdown, true);
+  assert.equal(m3.slot.filledBy.name, 'Site in-charge');
+  assert.equal(view.body.nodes.find((n) => n.substation === 'asset' && n.meter === 'M4').slot.name, 'Pharmacy Block A');
+  assert.equal(view.body.nodes.find((n) => n.substation === 'asset' && n.meter === 'M5').slot.name, '', 'unchanged name is not stored');
+  assert.equal((await call('marketing', 'GET', '/install-schedule/ahalya')).status, 200);
+});
+
 // Keep last: it removes and re-adds a company.
 test('company sync adds a missing company with its catalogue and profile, and deletes nothing', async () => {
   const before = await Company.countDocuments();

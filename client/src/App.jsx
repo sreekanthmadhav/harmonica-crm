@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
 import Layout from './components/Layout.jsx';
 import { PageLoader, Empty } from './components/ui.jsx';
@@ -25,6 +25,8 @@ import Team from './pages/Team.jsx';
 import Integrations from './pages/Integrations.jsx';
 import Profile from './pages/Profile.jsx';
 import Companies from './pages/Companies.jsx';
+import InstallSchedule from './pages/InstallSchedule.jsx';
+import PublicSchedule from './pages/PublicSchedule.jsx';
 import { ShieldOff } from 'lucide-react';
 
 function Guard({ res, children }) {
@@ -35,6 +37,15 @@ function Guard({ res, children }) {
 
 export default function App() {
   const { session, ready } = useAuth();
+  const { pathname } = useLocation();
+  // Customer-facing link: works without signing in.
+  if (pathname.startsWith('/schedule/')) {
+    return (
+      <Routes>
+        <Route path="/schedule/:site" element={<PublicSchedule />} />
+      </Routes>
+    );
+  }
   if (!ready) return <PageLoader />;
   if (!session) {
     return (
@@ -69,6 +80,7 @@ export default function App() {
         <Route path="integrations" element={g('integrations', <Integrations />)} />
         <Route path="profile" element={<Profile />} />
         <Route path="companies" element={g('companies', <Companies />)} />
+        <Route path="install-schedule" element={g('deals', <InstallSchedule />)} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Empty title="Page not found" />} />
       </Route>
