@@ -36,10 +36,24 @@ export default function LeadDetail() {
   if (loading && !lead) return <PageLoader />;
   if (error || !lead) return <Empty title="Lead not found" hint="It may have been deleted, or it belongs to someone outside your team." />;
 
-  const setStatus = async (status) => {
-    await api.patch(`/leads/${id}`, { status });
-    toast(`Marked ${LEAD_STATUS_LABEL[status] || titleCase(status)}`);
+  // One click sets the status; a mis-click is undone from the toast, or by clicking the earlier step.
+  const setStatus = async (status, { undo = true } = {}) => {
+    const before = lead.status;
+    if (undo && status === before) return;
+    if (status === 'unqualified' && !window.confirm('Close this lead as Not a fit? Its next follow-up is cancelled. You can reopen it later by clicking Contacted.')) return;
+    try {
+      await api.patch(`/leads/${id}`, { status });
+      const label = (s) => LEAD_STATUS_LABEL[s] || titleCase(s);
+      toast(undo ? `Marked ${label(status)}` : `Back to ${label(status)}`, 'success', undo ? { action: { label: 'Undo', onClick: () => setStatus(before, { undo: false }) } } : {});
+    } catch (err) {
+      toast(err.message, 'error');
+    }
     reload();
+  };
+  const openStartDeal = () => {
+    if (lead.status !== 'qualified' && !window.confirm(`${lead.name} is not marked Qualified yet. Start a deal anyway?`)) return;
+    setDealName(`${lead.company || lead.name}: ${lead.useCases?.[0] || 'New deal'}`);
+    setConvert(true);
   };
   const doConvert = async () => {
     try {
@@ -84,13 +98,13 @@ export default function LeadDetail() {
             const done = at > i;
             const current = lead.status === st;
             return (
-              <button key={st} onClick={() => setStatus(st)} className={`flex-1 min-w-[110px] h-9 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition ${current ? 'bg-blue-600 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'text-neutral-600 hover:bg-neutral-100'}`}>
+              <button key={st} onClick={() => setStatus(st)} title={current ? 'Current status' : done ? `Set back to ${LEAD_STATUS_LABEL[st]}` : `Mark ${LEAD_STATUS_LABEL[st]}`} className={`flex-1 min-w-[110px] h-9 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition ${current ? 'bg-blue-600 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'text-neutral-600 hover:bg-neutral-100'}`}>
                 {done && <Check size={14} />}{LEAD_STATUS_LABEL[st]}
               </button>
             );
           })}
           <button onClick={() => setStatus('unqualified')} className={`h-9 px-3 rounded-lg text-[13px] font-medium flex items-center gap-1.5 ${lead.status === 'unqualified' ? 'bg-neutral-600 text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}><Ban size={14} /> Not a fit</button>
-          {can('leads', 'convert') && <button className="btn-primary h-9" onClick={() => { setDealName(`${lead.company || lead.name}: ${lead.useCases?.[0] || 'New deal'}`); setConvert(true); }}><ArrowRightLeft size={15} /> Start deal</button>}
+          {can('leads', 'convert') && <button className="btn-primary h-9" onClick={openStartDeal}><ArrowRightLeft size={15} /> Start deal</button>}
         </div>
       )}
       {lead.returning && !converted && (
