@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const require = createRequire(process.env.PW_FROM || 'process.env.PW_FROM || './'');
+const require = createRequire(process.env.PW_FROM || new URL('./', import.meta.url).href);
 const { chromium } = require('playwright-core');
 const parts = fs.readdirSync(here).filter((f) => /^\d\d-.*\.html$/.test(f)).sort();
 const body = parts.map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
