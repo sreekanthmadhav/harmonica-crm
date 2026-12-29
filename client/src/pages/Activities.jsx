@@ -8,6 +8,7 @@ import { RecordDrawer } from '../components/RecordForm.jsx';
 import { Avatar, Badge, Empty, PageHeader, PageLoader, Tabs, FilterChips } from '../components/ui.jsx';
 import { ACTIVITY_ICON } from '../components/Timeline.jsx';
 import { activityFields } from '../lib/schemas.js';
+import Radar from './Radar.jsx';
 import { dateTime, relative, titleCase, personName } from '../lib/format.js';
 
 const PRIORITY = { high: 'bg-red-50 text-red-700 border-red-200', low: 'bg-neutral-50 text-neutral-500 border-neutral-200' };
@@ -18,8 +19,8 @@ export default function Activities() {
   const [owner, setOwner] = useState(session.role.scope === 'own' ? '' : 'me');
   const [type, setType] = useState('');
   const [editing, setEditing] = useState(null);
-  const params = { owner, type, limit: 100, ...(tab === 'done' ? { done: true, sort: '-completedAt' } : { due: tab }) };
-  const { data, loading, reload } = useFetch('/activities', params);
+  const params = { owner, type, limit: 100, tzOffset: new Date().getTimezoneOffset(), ...(tab === 'done' ? { done: true, sort: '-completedAt' } : { due: tab }) };
+  const { data, loading, reload } = useFetch(tab === 'attention' ? null : '/activities', params);
 
   const toggle = async (a) => {
     await api.patch(`/activities/${a._id}`, { done: !a.done });
@@ -29,16 +30,16 @@ export default function Activities() {
   const rows = data?.data || [];
   return (
     <div>
-      <PageHeader kicker="Sell" title="Tasks & activities" subtitle="Calls, site visits, demos and follow-ups"
-        actions={<button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} /> New activity</button>} />
+      <PageHeader kicker="Sell" title="My day" subtitle="Your calls, visits and follow-ups. Logging a call on a lead or deal sets the next one here for you."
+        actions={<button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} /> New task</button>} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'overdue', label: 'Overdue' }, { value: 'today', label: 'Due today' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'done', label: 'Completed' }]} />
-        <div className="flex gap-3 mb-4">
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'overdue', label: 'Overdue' }, { value: 'today', label: 'Today' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'done', label: 'Done' }, { value: 'attention', label: 'Needs attention' }]} />
+        {tab !== 'attention' && <div className="flex gap-3 mb-4">
           <FilterChips value={type} onChange={setType} allLabel="All types" options={['call', 'meeting', 'site_visit', 'demo', 'task'].map((t) => ({ value: t, label: titleCase(t) }))} />
           {session.role.scope !== 'own' && <FilterChips value={owner} onChange={setOwner} allLabel={session.role.scope === 'team' ? 'Team' : 'Everyone'} options={[{ value: 'me', label: 'Mine' }]} />}
-        </div>
+        </div>}
       </div>
-      <div className="card">
+      {tab === 'attention' ? <Radar embedded /> : <div className="card">
         {loading && !data ? <PageLoader /> : rows.length ? rows.map((a) => {
           const Icon = ACTIVITY_ICON[a.type] || Clock;
           const late = !a.done && a.dueAt && new Date(a.dueAt) < new Date();
@@ -58,7 +59,7 @@ export default function Activities() {
             </div>
           );
         }) : <Empty title={tab === 'overdue' ? 'Nothing overdue' : 'No activities'} hint="Nice work. Plan the next touchpoint from any lead or deal." />}
-      </div>
+      </div>}
       <RecordDrawer open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?._id ? 'Edit activity' : 'New activity'} endpoint="/activities" fields={activityFields} record={editing?._id ? editing : null} defaults={{ type: 'call', priority: 'normal', dueAt: new Date(Date.now() + 3600_000).toISOString() }} onSaved={reload}
         transform={(b) => { ['lead', 'deal', 'account', 'contact'].forEach((k) => delete b[k]); return b; }} />
     </div>

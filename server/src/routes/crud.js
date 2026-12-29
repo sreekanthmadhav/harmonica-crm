@@ -50,6 +50,7 @@ export function makeCrudRouter({
   extraFilter,
   beforeCreate,
   afterCreate,
+  afterUpdate,
   router = Router(),
 }) {
   const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases key terms delivery' };
@@ -126,6 +127,7 @@ export function makeCrudRouter({
       const before = doc.toObject();
       doc.set(body);
       await doc.save();
+      if (afterUpdate) await afterUpdate(doc, before, req);
       await doc.populate(pop);
       if (kind) {
         emit(`${kind}.updated`, { kind, record: doc, before, user: req.user });

@@ -2,7 +2,15 @@
  * Sales vocabulary tuned for selling IoT hardware + monitoring subscriptions
  * to industrial and institutional customers. Edit here to change the pipeline.
  */
-export const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'nurturing', 'unqualified', 'converted'];
+// A lead is an enquiry nobody has worked yet. It moves New > Contacted > Qualified, or is closed as
+// Not a fit ('unqualified'). Starting a deal marks it 'converted' (shown as "Deal started").
+export const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'unqualified', 'converted'];
+export const LEAD_STATUS_LABELS = { new: 'New', contacted: 'Contacted', qualified: 'Qualified', unqualified: 'Not a fit', converted: 'Deal started' };
+// Statuses retired in the simplification, and what they become.
+export const LEGACY_LEAD_STATUS = { nurturing: 'contacted' };
+
+/** What a call came to, for the Log call form. */
+export const CALL_OUTCOMES = ['connected', 'no_answer', 'busy', 'call_back', 'wrong_number'];
 
 // Every source any company uses; each company picks its own list (Company.leadSources, seed/setup.js).
 export const LEAD_SOURCES = [
@@ -34,6 +42,7 @@ export const USE_CASES = [
   'Energy monitoring', 'Demand control', 'DG monitoring', 'Transformer monitoring',
   'Power quality', 'Predictive maintenance', 'Sub-metering / tenant billing',
   'Continuous energy audit', 'Water & pump monitoring',
+  'Temperature monitoring', 'Vibration monitoring', 'Process sensors (pressure, flow, level)', 'VFD & motor health',
 ];
 
 export const PRODUCT_TYPES = ['device', 'software', 'subscription', 'service'];

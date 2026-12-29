@@ -44,6 +44,10 @@ const dealSchema = new mongoose.Schema(
     devices: Number,
     source: String,
     nextStep: String,
+    // When the next step is due. Every open deal should have one; it is kept in step with one open task.
+    nextStepAt: Date,
+    // Stage checklist ticks: { [stageKey]: { [itemKey]: { at, by } } } (see config/checklists.js).
+    checks: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     lostReason: String,
     competitorNotes: String,
     tags: [String],

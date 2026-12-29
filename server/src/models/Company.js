@@ -13,6 +13,8 @@ const stageSchema = new mongoose.Schema(
     key: { type: String, required: true, trim: true },
     label: { type: String, required: true, trim: true },
     probability: { type: Number, min: 0, max: 100, default: 50 },
+    // What must be done at this stage (config/checklists.js). Ticks are stored on the deal by item key.
+    checklist: [{ _id: false, key: { type: String, required: true }, label: { type: String, required: true }, auto: String }],
   },
   { _id: false },
 );

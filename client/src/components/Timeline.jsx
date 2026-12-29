@@ -12,12 +12,12 @@ import { useCompany } from '../context/CompanyContext.jsx';
 export const ACTIVITY_ICON = { call: Phone, meeting: Users, site_visit: MapPin, email: Mail, whatsapp: MessageCircle, task: CheckSquare, note: StickyNote, demo: MonitorPlay };
 const CHANNEL_ICON = { email: Mail, whatsapp: MessageCircle, sms: MessageCircle, linkedin: Linkedin, facebook: Send, instagram: Send };
 
-function Composer({ refs, onDone, to }) {
+function Composer({ refs, onDone, to, logCall, conversation }) {
   const toast = useToast();
   const { meta, can } = useAuth();
   const { isAll, companies, current } = useCompany();
   const [firm, setFirm] = useState(refs.firm || (isAll ? '' : current));
-  const [tab, setTab] = useState('note');
+  const [tab, setTab] = useState(logCall ? 'call' : 'note');
   const [form, setForm] = useState({ type: 'call', subject: '', notes: '', dueAt: '', channel: 'email', to: '', body: '', msgSubject: '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -52,7 +52,14 @@ function Composer({ refs, onDone, to }) {
 
   return (
     <div className="card p-4 mb-4">
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'note', label: 'Note' }, { value: 'task', label: 'Activity / task' }, ...(can('messages', 'create') ? [{ value: 'message', label: 'Email / WhatsApp' }] : [])]} />
+      <Tabs value={tab} onChange={setTab} tabs={[
+        ...(logCall ? [{ value: 'call', label: 'Log call' }] : []),
+        ...(conversation ? [{ value: 'conversation', label: 'Email / WhatsApp' }] : can('messages', 'create') ? [{ value: 'message', label: 'Email / WhatsApp' }] : []),
+        { value: 'note', label: 'Note' },
+        { value: 'task', label: 'Task' },
+      ]} />
+      {tab === 'call' && logCall(onDone)}
+      {tab === 'conversation' && conversation}
       {tab === 'note' && <textarea className="input" rows={3} placeholder="What happened? Site details, objections, next steps…" value={form.notes} onChange={set('notes')} />}
       {tab === 'task' && (
         <div className="grid grid-cols-6 gap-3">
@@ -70,7 +77,7 @@ function Composer({ refs, onDone, to }) {
           <textarea className="input col-span-6" rows={4} placeholder="Message" value={form.body} onChange={set('body')} />
         </div>
       )}
-      <div className="flex justify-end items-center gap-2 mt-3">
+      {['note', 'task', 'message'].includes(tab) && <div className="flex justify-end items-center gap-2 mt-3">
         {!refs.firm && isAll && (
           <select className="input !w-auto !h-8 text-[13px]" value={firm} onChange={(e) => setFirm(e.target.value)}>
             <option value="">For which company?</option>
@@ -80,7 +87,7 @@ function Composer({ refs, onDone, to }) {
         <button className="btn-dark btn-sm" disabled={busy || (!firm && isAll) || (tab === 'note' && !form.notes) || (tab === 'task' && !form.subject) || (tab === 'message' && (!form.body || !recipient))} onClick={submit}>
           {busy ? <Spinner className="!text-white" /> : tab === 'message' ? <><Send size={14} /> Send</> : 'Save'}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -125,6 +132,7 @@ export function TimelineItem({ entry, onToggle }) {
           <span className="text-neutral-400 ml-auto text-[12px] flex items-center gap-1.5" title={dateTime(entry.at)}>{a.owner && <Avatar user={a.owner} size={18} />}{relative(entry.at)}</span>
         </div>
         {a.notes && a.notes !== a.subject && <div className="text-sm text-neutral-600 mt-1 whitespace-pre-line">{a.notes}</div>}
+        {a.role === 'next_step' && !a.done && <div className="text-[12px] text-blue-700 mt-0.5">Next step</div>}
         {a.dueAt && !a.done && <div className="text-[12px] text-neutral-500 mt-0.5">Due {dateTime(a.dueAt)}</div>}
       </div>
     </div>
@@ -132,7 +140,7 @@ export function TimelineItem({ entry, onToggle }) {
 }
 
 /** Activity + message history for any record, with composer. */
-export default function Timeline({ kind, id, refs, to }) {
+export default function Timeline({ kind, id, refs, to, logCall, conversation, onChange }) {
   const { data, loading, reload } = useFetch(`/timeline/${kind}/${id}`);
   const toggle = async (a) => {
     await api.patch(`/activities/${a._id}`, { done: !a.done });
@@ -140,7 +148,7 @@ export default function Timeline({ kind, id, refs, to }) {
   };
   return (
     <div>
-      <Composer refs={refs} onDone={reload} to={to} />
+      <Composer refs={refs} onDone={() => { reload(); onChange?.(); }} to={to} logCall={logCall} conversation={conversation} />
       <div className="card p-5">
         <div className="text-[13px] font-semibold mb-4">History</div>
         {loading && !data ? <Spinner /> : data?.items?.length ? (

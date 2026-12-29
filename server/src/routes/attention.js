@@ -47,12 +47,12 @@ export async function buildRadar(req) {
       // Unassigned leads go to managers (team or all scope), who assign them.
       Object.keys(scope).length && ROLES[role]?.scope === 'own' ? [] : Lead.find({ ...cf, status: OPEN_LEAD, owner: null, createdAt: { $lt: new Date(now - RULES.unassignedLeadHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
       Lead.find({ ...base, $and: [{ owner: { $ne: null } }], status: 'new', createdAt: { $lt: new Date(now - RULES.firstContactHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
-      Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
+      Lead.find({ ...base, status: { $in: ['contacted', 'qualified'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
     ]);
     add('returning', 'Returning customers waiting', 'Existing customers who enquired again. Call within 2 hours.', 'critical', returning.map((l) => leadOut(l, l.matchReason || 'Known customer')));
     add('unassigned', 'Leads with no owner', `Assign within ${RULES.unassignedLeadHours} hours of arrival.`, 'serious', unassigned.map((l) => leadOut(l, 'No owner')));
     add('untouched', 'New leads not contacted', `First contact is due within ${RULES.firstContactHours} hours.`, 'serious', untouched.map((l) => ({ ...leadOut(l, `Waiting ${waited(now - new Date(l.createdAt))}`), at: l.createdAt })));
-    const old = await Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, createdAt: { $lt: new Date(now - RULES.staleLeadDays * DAY) } }).populate(pop).lean();
+    const old = await Lead.find({ ...base, status: { $in: ['contacted', 'qualified'] }, createdAt: { $lt: new Date(now - RULES.staleLeadDays * DAY) } }).populate(pop).lean();
     const touched = new Set((await Activity.distinct('lead', { lead: { $in: old.map((l) => l._id) }, createdAt: { $gte: new Date(now - RULES.staleLeadDays * DAY) } })).map(String));
     const stale = old.filter((l) => !touched.has(String(l._id)));
     add('stale_leads', 'Leads with no contact for 14 days', 'Move each one forward, put it in nurture, or close it with a reason.', 'warning', stale.map((l) => leadOut(l, 'No contact logged in 14 days')));
@@ -61,10 +61,12 @@ export async function buildRadar(req) {
 
   if (can(role, 'deals', 'read')) {
     const base = { ...cf, ...scope, stage: { $nin: CLOSED } };
-    const [overdue, stale] = await Promise.all([
+    const [noStep, overdue, stale] = await Promise.all([
+      Deal.find({ ...base, $or: [{ nextStepAt: null }, { nextStepAt: { $lt: new Date(now) } }] }).populate([...pop, { path: 'account', select: 'name' }]).sort('nextStepAt').lean(),
       Deal.find({ ...base, expectedCloseDate: { $lt: new Date(now) } }).populate([...pop, { path: 'account', select: 'name' }]).sort('expectedCloseDate').lean(),
       Deal.find({ ...base, $or: [{ stageChangedAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }, { stageChangedAt: null, createdAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }] }).populate([...pop, { path: 'account', select: 'name' }]).sort('stageChangedAt').lean(),
     ]);
+    add('no_next_step', 'Deals with no or overdue next step', 'Every open deal needs one dated next step. Log a call to set it.', 'serious', noStep.map((d) => dealOut(d, d.nextStepAt ? 'Next step overdue' : 'No next step')));
     add('overdue_deals', 'Deals past their close date', 'Update the date or the stage, so the forecast stays honest.', 'serious', overdue.map((d) => dealOut(d, 'Close date passed')));
     add('stale_deals', 'Deals stuck in one stage', `No stage change for ${RULES.staleDealDays} days.`, 'warning', stale.map((d) => dealOut(d, 'Stuck')));
   }

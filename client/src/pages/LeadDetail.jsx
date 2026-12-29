@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Pencil, Trash2, ArrowRightLeft, Mail, Phone, MessageCircle, CheckCircle2, RotateCcw, Copy } from 'lucide-react';
+import { Pencil, Trash2, ArrowRightLeft, Phone, CheckCircle2, RotateCcw, Copy, Building2, User, Check, Ban } from 'lucide-react';
+import LogCall from '../components/LogCall.jsx';
+import Conversation from '../components/Conversation.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
 import PersonaCard from '../components/PersonaCard.jsx';
 import CompanyDetails from '../components/CompanyDetails.jsx';
@@ -13,8 +15,8 @@ import { CallScriptButton } from '../components/CallScripts.jsx';
 import { Avatar, Badge, InfoRow, Modal, PageHeader, PageLoader, Section, StatusBadge, Empty } from '../components/ui.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { leadFields } from '../lib/schemas.js';
-import { LEAD_STATUS_STYLE } from '../lib/constants.js';
-import { inr, date, titleCase, num } from '../lib/format.js';
+import { LEAD_STATUS_STYLE, LEAD_STATUS_LABEL } from '../lib/constants.js';
+import { inr, date, titleCase, num, personName } from '../lib/format.js';
 import { ScoreBar } from './Leads.jsx';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 
@@ -35,13 +37,13 @@ export default function LeadDetail() {
 
   const setStatus = async (status) => {
     await api.patch(`/leads/${id}`, { status });
-    toast(`Marked ${titleCase(status)}`);
+    toast(`Marked ${LEAD_STATUS_LABEL[status] || titleCase(status)}`);
     reload();
   };
   const doConvert = async () => {
     try {
       const res = await api.post(`/leads/${id}/convert`, { createDeal, dealName: dealName || undefined });
-      toast('Lead converted');
+      toast(res.deal ? 'Deal started at the first stage' : 'Lead closed');
       nav(res.deal ? `/deals/${res.deal._id}` : `/accounts/${res.account._id}`);
     } catch (err) {
       toast(err.message, 'error');
@@ -70,16 +72,24 @@ export default function LeadDetail() {
             {can('leads', 'delete') && <button className="btn-ghost" onClick={remove}><Trash2 size={15} /></button>}
             {can('scripts', 'read') && <CallScriptButton lead={lead._id} />}
             {can('leads', 'update') && <button className="btn-outline" onClick={() => setEdit(true)}><Pencil size={15} /> Edit</button>}
-            {!converted && can('leads', 'convert') && <button className="btn-primary" onClick={() => { setDealName(`${lead.company || lead.name}: ${lead.useCases?.[0] || 'New deal'}`); setConvert(true); }}><ArrowRightLeft size={15} /> Convert</button>}
           </>
         }
       />
 
       {!converted && can('leads', 'update') && (
-        <div className="card p-1.5 mb-4 flex flex-wrap gap-1">
-          {meta.leadStatuses.filter((s) => s !== 'converted').map((s) => (
-            <button key={s} onClick={() => setStatus(s)} className={`flex-1 min-w-[100px] h-9 rounded-lg text-[13px] font-medium transition ${lead.status === s ? 'bg-ink text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}>{titleCase(s)}</button>
-          ))}
+        <div className="card p-1.5 mb-4 flex flex-wrap items-center gap-1">
+          {['new', 'contacted', 'qualified'].map((st, i, all) => {
+            const at = all.indexOf(lead.status);
+            const done = at > i;
+            const current = lead.status === st;
+            return (
+              <button key={st} onClick={() => setStatus(st)} className={`flex-1 min-w-[110px] h-9 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition ${current ? 'bg-blue-600 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'text-neutral-600 hover:bg-neutral-100'}`}>
+                {done && <Check size={14} />}{LEAD_STATUS_LABEL[st]}
+              </button>
+            );
+          })}
+          <button onClick={() => setStatus('unqualified')} className={`h-9 px-3 rounded-lg text-[13px] font-medium flex items-center gap-1.5 ${lead.status === 'unqualified' ? 'bg-neutral-600 text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}><Ban size={14} /> Not a fit</button>
+          {can('leads', 'convert') && <button className="btn-primary h-9" onClick={() => { setDealName(`${lead.company || lead.name}: ${lead.useCases?.[0] || 'New deal'}`); setConvert(true); }}><ArrowRightLeft size={15} /> Start deal</button>}
         </div>
       )}
       {lead.returning && !converted && (
@@ -103,7 +113,7 @@ export default function LeadDetail() {
       {converted && (
         <div className="card p-4 mb-4 flex items-center gap-3 !bg-emerald-50 !border-emerald-200 text-emerald-900 text-sm">
           <CheckCircle2 size={18} className="text-emerald-600" />
-          Converted {date(lead.convertedAt)}.
+          Deal started {date(lead.convertedAt)}. Work continues on the deal.
           {lead.convertedAccount && <Link className="underline" to={`/accounts/${lead.convertedAccount}`}>Account</Link>}
           {lead.convertedContact && <Link className="underline" to={`/contacts/${lead.convertedContact}`}>Contact</Link>}
           {lead.convertedDeal && <Link className="underline" to={`/deals/${lead.convertedDeal}`}>Deal</Link>}
@@ -113,11 +123,9 @@ export default function LeadDetail() {
       <div className="grid lg:grid-cols-[340px_1fr] gap-4 items-start">
         <div className="space-y-4">
           <Section title="Contact">
-            <div className="flex gap-2 mb-3">
-              {lead.phone && <a href={`tel:${lead.phone}`} className="btn-outline btn-sm flex-1"><Phone size={14} /> Call</a>}
-              {(lead.whatsapp || lead.phone) && <a href={`https://wa.me/${(lead.whatsapp || lead.phone).replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer" className="btn-outline btn-sm flex-1"><MessageCircle size={14} /> WhatsApp</a>}
-              {lead.email && <a href={`mailto:${lead.email}`} className="btn-outline btn-sm flex-1"><Mail size={14} /> Email</a>}
-            </div>
+            {lead.phone && <a href={`tel:${lead.phone}`} className="btn-outline btn-sm w-full mb-3"><Phone size={14} /> Call {lead.phone}</a>}
+            <InfoRow label="Company">{lead.account ? <Link className="inline-flex items-center gap-1 hover:underline" to={`/accounts/${lead.account._id || lead.account}`}><Building2 size={13} />{lead.account.name || lead.company}</Link> : <span className="text-neutral-400">Individual</span>}</InfoRow>
+            <InfoRow label="Person">{lead.contact && <Link className="inline-flex items-center gap-1 hover:underline" to={`/contacts/${lead.contact._id || lead.contact}`}><User size={13} />{personName(lead.contact) || lead.name}</Link>}</InfoRow>
             <InfoRow label="Email">{lead.email}</InfoRow>
             <InfoRow label="Phone">{lead.phone}</InfoRow>
             <InfoRow label="WhatsApp">{lead.whatsapp}</InfoRow>
@@ -125,7 +133,7 @@ export default function LeadDetail() {
             <InfoRow label="Consent">{['email', 'whatsapp'].filter((c) => lead.consent?.[c]).map((c) => <Badge key={c} className="ml-1 bg-emerald-50 text-emerald-700 border-emerald-200">{c}</Badge>)}</InfoRow>
           </Section>
           <Section title="Qualification">
-            <InfoRow label="Status"><StatusBadge value={lead.status} styles={LEAD_STATUS_STYLE} /></InfoRow>
+            <InfoRow label="Status"><StatusBadge value={lead.status} styles={LEAD_STATUS_STYLE} labels={LEAD_STATUS_LABEL} /></InfoRow>
             <InfoRow label="Score"><ScoreBar score={lead.score} /></InfoRow>
             <InfoRow label="Source">{meta.sourceLabels?.[lead.source] || titleCase(lead.source)}</InfoRow>
             <InfoRow label="Campaign">{lead.campaign?.name}</InfoRow>
@@ -142,14 +150,15 @@ export default function LeadDetail() {
           <PersonaCard company={firmCo} personaKey={lead.persona} />
           {lead.notes && <Section title="Notes"><p className="text-sm text-neutral-700 whitespace-pre-line">{lead.notes}</p></Section>}
         </div>
-        <Timeline kind="lead" id={id} refs={{ lead: id, firm: lead.firm?._id || lead.firm }} to={lead} />
+        <Timeline kind="lead" id={id} refs={{ lead: id, firm: lead.firm?._id || lead.firm }} to={lead} onChange={reload}
+          logCall={converted ? null : (done) => <LogCall key={lead.status} lead={lead} onDone={() => { done(); }} />}
+          conversation={<Conversation lead={id} firm={lead.firm?._id || lead.firm} onSent={reload} />} />
       </div>
 
       <RecordDrawer open={edit} onClose={() => setEdit(false)} title="Edit lead" endpoint="/leads" fields={leadFields} record={lead} onSaved={reload} />
-      <Modal open={convert} onClose={() => setConvert(false)} title="Convert lead" footer={<><button className="btn-outline" onClick={() => setConvert(false)}>Cancel</button><button className="btn-primary" onClick={doConvert}>Convert</button></>}>
-        <p className="text-sm text-neutral-600 mb-4">Creates (or links to) the account <b>{lead.company || lead.name}</b> and a contact for <b>{lead.name}</b>. History moves with them.</p>
-        <label className="flex items-center gap-2 text-sm mb-3"><input type="checkbox" className="accent-brand-600 h-4 w-4" checked={createDeal} onChange={(e) => setCreateDeal(e.target.checked)} /> Also create a {(terms.deal || 'deal').toLowerCase()} in {firstStage}</label>
-        {createDeal && <input className="input" value={dealName} onChange={(e) => setDealName(e.target.value)} placeholder={`${terms.deal || 'Deal'} name`} />}
+      <Modal open={convert} onClose={() => setConvert(false)} title={`Start ${(terms.deal || 'deal').toLowerCase()}`} footer={<><button className="btn-outline" onClick={() => setConvert(false)}>Cancel</button><button className="btn-primary" onClick={doConvert}>Start {(terms.deal || 'deal').toLowerCase()}</button></>}>
+        <p className="text-sm text-neutral-600 mb-4">Puts this enquiry on the pipeline at <b>{firstStage}</b>, for {lead.account?.name ? <b>{lead.account.name}</b> : 'this person'} with <b>{lead.name}</b> as the main contact. Calls, notes and messages move with it.</p>
+        <input className="input" value={dealName} onChange={(e) => setDealName(e.target.value)} placeholder={`${terms.deal || 'Deal'} name`} />
       </Modal>
     </div>
   );

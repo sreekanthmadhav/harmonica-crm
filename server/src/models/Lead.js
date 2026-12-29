@@ -38,6 +38,9 @@ const leadSchema = new mongoose.Schema(
     existingAccount: { type: ObjectId, ref: 'Account' },
     matchReason: String,
     duplicateOf: { type: ObjectId, ref: 'Lead' },
+    // The customer company and person this enquiry belongs to, found or created when the lead is saved.
+    account: { type: ObjectId, ref: 'Account', index: true },
+    contact: { type: ObjectId, ref: 'Contact', index: true },
     convertedAt: Date,
     convertedAccount: { type: ObjectId, ref: 'Account' },
     convertedContact: { type: ObjectId, ref: 'Contact' },

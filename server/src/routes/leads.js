@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { Lead, Account, Contact, Deal, Activity, Company } from '../models/index.js';
-import { stagesOf } from '../models/Company.js';
+import { Lead, Account, Activity, Message } from '../models/index.js';
+import { ensureAccountAndContact, startDeal, syncNextStepTask } from '../services/salesFlow.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -12,8 +12,9 @@ import { ROLES } from '../config/roles.js';
 const router = Router();
 
 /**
- * Convert a qualified lead into Account + Contact (+ optional Deal).
- * Re-uses an existing account with the same name if one exists.
+ * Start deal: put the lead on the pipeline at the first stage. The account and contact already
+ * exist (made when the lead was saved); this creates the deal and marks the lead "Deal started".
+ * With createDeal false it only marks the lead converted.
  */
 router.post(
   '/:id/convert',
@@ -21,75 +22,27 @@ router.post(
   asyncHandler(async (req, res) => {
     const lead = await Lead.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
     if (!lead) throw notFound('Lead');
-    if (lead.status === 'converted') throw badRequest('This lead is already converted');
+    if (lead.status === 'converted') throw badRequest('A deal has already been started for this lead');
     const { createDeal = true, dealName, accountId } = req.body || {};
-    const owner = lead.owner || req.user._id;
-
-    let account = accountId ? await Account.findById(accountId) : lead.existingAccount ? await Account.findById(lead.existingAccount) : null;
-    if (!account && lead.company) {
-      account = await Account.findOne({ name: new RegExp(`^${lead.company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
-    }
-    if (!account) {
-      account = await Account.create({
-        name: lead.company || `${lead.name} (individual)`,
-        industry: lead.industry,
-        phone: lead.phone,
-        email: lead.email,
-        address: { city: lead.city, state: lead.state, country: lead.country },
-        tags: lead.tags,
-        owner,
-        createdBy: req.user._id,
-      });
-    }
-    const contact = await Contact.create({
-      firstName: lead.firstName,
-      lastName: lead.lastName,
-      account: account._id,
-      title: lead.title,
-      email: lead.email,
-      phone: lead.phone,
-      whatsapp: lead.whatsapp,
-      consent: lead.consent,
-      persona: lead.persona,
-      owner,
-      createdBy: req.user._id,
-    });
-    let deal = null;
-    if (createDeal) {
-      const company = await Company.findById(lead.firm).lean();
-      const firstStage = stagesOf(company)[0].key;
-      // Carry over the answers the deal also asks for (e.g. OneIQ product, employees, device).
-      const dealKeys = new Set((company?.fields?.deal || []).map((f) => f.key));
-      const details = Object.fromEntries(Object.entries(lead.details || {}).filter(([k]) => dealKeys.has(k)));
-      deal = await Deal.create({
-        firm: lead.firm,
-        name: dealName || `${account.name}: ${lead.useCases?.[0] || company?.terms?.deal || 'New deal'}`,
-        stage: firstStage,
-        details,
-        account: account._id,
-        contact: contact._id,
-        lead: lead._id,
-        source: lead.source,
-        persona: lead.persona,
-        useCases: lead.useCases,
-        devices: lead.estimatedDevices,
-        amountOverride: lead.estimatedValue || undefined,
-        owner,
-        createdBy: req.user._id,
-        stageHistory: [{ stage: firstStage, at: new Date(), by: req.user._id }],
-      });
-      emit('deal.created', { kind: 'deal', record: deal, user: req.user });
-    }
+    if (accountId) lead.account = accountId;
+    let out;
+    if (createDeal) out = await startDeal(lead, { dealName, user: req.user });
+    else out = { ...(await ensureAccountAndContact(lead, req.user)), deal: null };
+    const { account, contact, deal } = out;
     const before = lead.toObject();
     Object.assign(lead, {
       status: 'converted',
       convertedAt: new Date(),
-      convertedAccount: account._id,
+      convertedAccount: account?._id,
       convertedContact: contact._id,
       convertedDeal: deal?._id,
+      nextFollowUpAt: undefined,
     });
     await lead.save();
-    await Activity.updateMany({ lead: lead._id }, { account: account._id, contact: contact._id, ...(deal ? { deal: deal._id } : {}) });
+    await syncNextStepTask({ lead, dueAt: null });
+    if (deal) await syncNextStepTask({ deal, dueAt: deal.nextStepAt, subject: `${deal.nextStep}: ${deal.name}`, user: req.user });
+    await Activity.updateMany({ lead: lead._id }, { account: account?._id, contact: contact._id, ...(deal ? { deal: deal._id } : {}) });
+    await Message.updateMany({ lead: lead._id }, { contact: contact._id, account: account?._id, ...(deal ? { deal: deal._id } : {}) });
     emit('lead.status_changed', { kind: 'lead', record: lead, before, user: req.user });
     res.json({ lead, account, contact, deal });
   }),
@@ -125,7 +78,10 @@ export async function beforeCreate(body, req) {
   return body;
 }
 
-export async function afterCreate(lead) {
+export async function afterCreate(lead, req) {
+  // Every lead belongs to a person (contact) and, when it names one, a company (account).
+  await ensureAccountAndContact(lead, req?.user);
+  if (lead.nextFollowUpAt) await syncNextStepTask({ lead, dueAt: lead.nextFollowUpAt, subject: `Follow up ${lead.firstName}${lead.company ? ` (${lead.company})` : ''}`, user: req?.user });
   if (!lead.returning) return;
   const acc = await Account.findById(lead.existingAccount).select('name tier');
   await Activity.create({
@@ -142,14 +98,23 @@ export async function afterCreate(lead) {
   });
 }
 
+/** Editing the follow-up date keeps the one open next-step task in step. Status changes keep their meaning. */
+export async function afterUpdate(lead, before, req) {
+  const closed = ['converted', 'unqualified'].includes(lead.status);
+  const moved = String(before.nextFollowUpAt || '') !== String(lead.nextFollowUpAt || '');
+  if (closed && before.status !== lead.status) await syncNextStepTask({ lead, dueAt: null });
+  else if (moved) await syncNextStepTask({ lead, dueAt: closed ? null : lead.nextFollowUpAt, subject: `Follow up ${lead.firstName}${lead.company ? ` (${lead.company})` : ''}`, user: req.user });
+}
+
 makeCrudRouter({
   Model: Lead,
   beforeCreate,
   afterCreate,
+  afterUpdate,
   resource: 'leads',
   kind: 'lead',
   router,
-  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }],
+  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }, { path: 'account', select: 'name type tier' }, { path: 'contact', select: 'firstName lastName email phone whatsapp' }],
   searchFields: ['firstName', 'lastName', 'company', 'email', 'phone', 'city'],
   filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags', 'persona', 'returning', 'details.track'],
 });

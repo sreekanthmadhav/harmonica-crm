@@ -1,6 +1,7 @@
 import { seedDatabase } from './seed/seedDatabase.js';
 import { syncCompanies, addStarterScripts } from './seed/companies.js';
-import { Company, Product, Deal, Lead, CallScript } from './models/index.js';
+import { Company, Product, Deal, Lead, CallScript, Campaign, Automation } from './models/index.js';
+import { migrateSimplifiedFlow } from './services/salesFlow.js';
 import { migrateLegacyCustomerFields } from './services/customers.js';
 
 /** One-time jobs after connecting to the database. Every step is safe to run again. */
@@ -16,4 +17,5 @@ export async function startupJobs({ log = console.log } = {}) {
   const scripts = await addStarterScripts({ Company, Product, CallScript });
   if (scripts.length) log(`Added starter call scripts for: ${scripts.join(', ')}`);
   await migrateLegacyCustomerFields();
+  await migrateSimplifiedFlow({ Campaign, Automation, log });
 }

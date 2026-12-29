@@ -19,6 +19,8 @@ const activitySchema = new mongoose.Schema(
     deal: { type: ObjectId, ref: 'Deal', index: true },
     automation: { type: ObjectId, ref: 'Automation' },
     system: { type: Boolean, default: false },
+    // 'next_step': the one open follow-up task kept in step with a lead's or deal's next-step date.
+    role: { type: String, index: true },
     owner: ownerField,
     createdBy: { type: ObjectId, ref: 'User' },
   },

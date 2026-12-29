@@ -273,7 +273,7 @@ router.post(
       if (!dryRun) {
         const lead = new Lead({ ...body, createdBy: req.user._id });
         await lead.save();
-        await afterCreate(lead);
+        await afterCreate(lead, req);
       }
       result.rows.push({ line, name, action: 'created', detail: flags.join('. '), warnings });
     }

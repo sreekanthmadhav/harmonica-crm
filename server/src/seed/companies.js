@@ -66,7 +66,7 @@ export const COMPANIES = [
       { key: 'proposal', label: 'Proposal sent', probability: 60 },
       { key: 'negotiation', label: 'Negotiation', probability: 80 },
     ],
-    useCases: ['Energy monitoring', 'Demand control', 'DG monitoring', 'Transformer monitoring', 'Power quality', 'Predictive maintenance', 'Sub-metering / tenant billing', 'Continuous energy audit', 'Water & pump monitoring', 'Remote control'],
+    useCases: ['Energy monitoring', 'Demand control', 'DG monitoring', 'Transformer monitoring', 'Power quality', 'Predictive maintenance', 'Sub-metering / tenant billing', 'Continuous energy audit', 'Water & pump monitoring', 'Temperature monitoring', 'Vibration monitoring', 'Process sensors (pressure, flow, level)', 'VFD & motor health', 'Remote control'],
     products: [
       { sku: 'HM-PANEL-KIT', name: 'Harmonica panel kit (gateway + energy meter + PSU)', type: 'device', category: 'Hardware', price: 0, description: 'Fits existing panels: power supply, gateway with two antennas, DIN-rail energy meter.' },
       { sku: 'HM-MN-1P', name: 'MeterNode 1P (Wi-Fi energy meter)', type: 'device', category: 'Hardware', price: 0, description: 'Single-phase Wi-Fi energy meter for shops, tenants and sub-metering.' },

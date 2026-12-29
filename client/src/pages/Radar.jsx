@@ -33,7 +33,7 @@ function Item({ item, showCompany }) {
   );
 }
 
-export default function Radar() {
+export default function Radar({ embedded = false }) {
   const { data, loading } = useFetch('/attention');
   const { isAll } = useCompany();
   if (loading && !data) return <PageLoader />;
@@ -42,7 +42,7 @@ export default function Radar() {
   const clear = sections.filter((s) => !s.count);
   return (
     <div>
-      <PageHeader kicker="Sell" title="Follow-up radar" subtitle="Everything that is slipping, in one place, so no customer is missed. Returning customers come first." />
+      {!embedded && <PageHeader kicker="Sell" title="Needs attention" subtitle="Everything that is slipping, in one place, so no customer is missed. Returning customers come first." />}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
         {sections.map((s) => {

@@ -17,6 +17,8 @@ router.get('/meta', (_req, res) => {
     roles: ROLES,
     permissions: PERMISSIONS,
     leadStatuses: pipeline.LEAD_STATUSES,
+    leadStatusLabels: pipeline.LEAD_STATUS_LABELS,
+    callOutcomes: pipeline.CALL_OUTCOMES,
     leadSources: pipeline.LEAD_SOURCES,
     dealStages: pipeline.DEAL_STAGES,
     industries: pipeline.INDUSTRIES,

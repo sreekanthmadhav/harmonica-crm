@@ -17,13 +17,11 @@ import { ROLE_STYLE } from '../lib/constants.js';
 const NAV = [
   { group: 'Sell', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, res: 'dashboard', end: true },
-    { to: '/radar', label: 'Follow-up radar', icon: Radar, res: 'dashboard', badge: 'radar' },
+    { to: '/activities', label: 'My day', icon: CheckSquare, res: 'activities', badge: 'radar' },
     { to: '/leads', label: 'Leads', icon: Users2, res: 'leads' },
     { to: '/deals', label: 'Pipeline', icon: KanbanSquare, res: 'deals' },
     { to: '/accounts', label: 'Accounts', icon: Building2, res: 'accounts' },
     { to: '/contacts', label: 'Contacts', icon: Contact2, res: 'contacts' },
-    { to: '/activities', label: 'Tasks & activities', icon: CheckSquare, res: 'activities' },
-    { to: '/profiles', label: 'Customer profiles', icon: BookUser, res: 'companies' },
     { to: '/scripts', label: 'Call scripts', icon: ScrollText, res: 'scripts' },
   ] },
   { group: 'Grow', items: [
@@ -31,7 +29,8 @@ const NAV = [
     { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, res: 'subscriptions' },
     { to: '/campaigns', label: 'Campaigns', icon: Megaphone, res: 'campaigns' },
     { to: '/automations', label: 'Automations', icon: Workflow, res: 'automations' },
-    { to: '/messages', label: 'Outbox', icon: Send, res: 'messages' },
+    { to: '/messages', label: 'Messages', icon: Send, res: 'messages' },
+    { to: '/profiles', label: 'Customer profiles', icon: BookUser, res: 'companies' },
     { to: '/products', label: 'Products & services', icon: Package, res: 'products' },
   ] },
   { group: 'Admin', items: [

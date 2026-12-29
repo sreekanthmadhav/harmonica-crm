@@ -1,14 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Deal, Account, Subscription, Activity } from '../models/index.js';
+import { Deal, Activity, Lead } from '../models/index.js';
+import { moveDealStage, setCheck, syncNextStepTask, onWon } from '../services/salesFlow.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { Company } from '../models/index.js';
 import { stagesOf } from '../models/Company.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
-import { emit } from '../services/events.js';
-import { refreshAccountStats } from '../services/customers.js';
 
 const router = Router();
 const populate = [
@@ -39,47 +38,13 @@ router.get(
         mrr: items.reduce((a, d) => a + (d.mrr || 0), 0),
       };
     });
-    res.json({ columns });
+    // Open leads not yet on the pipeline, so every enquiry that arrived is in sight.
+    const leadFilter = { ...(await scopeFilter(req.user)), ...req.companyFilter, status: { $in: ['new', 'contacted', 'qualified'] } };
+    if (req.query.owner) leadFilter.owner = filter.owner;
+    const leads = await Lead.find(leadFilter).sort('-createdAt').limit(100).select('firstName lastName company status source useCases estimatedDevices estimatedValue nextFollowUpAt owner returning createdAt').populate({ path: 'owner', select: 'name avatarColor' });
+    res.json({ columns, leads });
   }),
 );
-
-/** When a deal is won: mark account as customer and open subscriptions for its recurring lines. */
-async function onWon(deal, user) {
-  await Account.updateOne({ _id: deal.account?._id || deal.account, type: { $ne: 'customer' } }, { type: 'customer' });
-  const recurring = deal.items.filter((i) => i.billingCycle !== 'one_time');
-  const existing = await Subscription.countDocuments({ deal: deal._id });
-  if (existing || !recurring.length || !deal.account) return;
-  const start = new Date();
-  for (const item of recurring) {
-    const months = { monthly: 1, quarterly: 3, yearly: 12 }[item.billingCycle];
-    const renewal = new Date(start);
-    renewal.setMonth(renewal.getMonth() + months);
-    await Subscription.create({
-      firm: deal.firm?._id || deal.firm,
-      account: deal.account?._id || deal.account,
-      deal: deal._id,
-      product: item.product,
-      planName: item.name,
-      devices: item.quantity,
-      mrr: Math.round((item.quantity * item.unitPrice * (1 - (item.discountPct || 0) / 100)) / months),
-      billingCycle: item.billingCycle,
-      startDate: start,
-      renewalDate: renewal,
-      owner: deal.owner?._id || deal.owner,
-      createdBy: user._id,
-    });
-  }
-  await Activity.create({
-    firm: deal.firm?._id || deal.firm,
-    type: 'task',
-    subject: `Plan delivery & onboarding for ${deal.name}`,
-    dueAt: new Date(Date.now() + 2 * 86_400_000),
-    deal: deal._id,
-    account: deal.account?._id || deal.account,
-    owner: deal.owner?._id || deal.owner,
-    system: true,
-  });
-}
 
 router.patch(
   '/:id/stage',
@@ -88,40 +53,21 @@ router.patch(
     const { stage, lostReason } = z.object({ stage: z.string().min(1), lostReason: z.string().optional() }).parse(req.body);
     const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
     if (!deal) throw notFound('Deal');
-    const company = deal.firm ? await Company.findById(deal.firm).lean() : null;
-    if (!stagesOf(company).some((s) => s.key === stage)) throw badRequest(`Unknown stage "${stage}"`);
-    if (deal.stage === stage) return res.json(await deal.populate(populate));
-    if (stage === 'lost' && !lostReason && !deal.lostReason) throw badRequest('Please give a reason for losing the deal');
-    const before = deal.toObject();
-    deal.stage = stage;
-    if (lostReason) deal.lostReason = lostReason;
-    deal.stageHistory.push({ stage, at: new Date(), by: req.user._id });
-    await deal.save();
-    await deal.populate(populate);
-    await Activity.create({
-      firm: deal.firm,
-      type: 'note',
-      subject: `Stage moved: ${before.stage} → ${stage}`,
-      deal: deal._id,
-      account: deal.account?._id,
-      owner: req.user._id,
-      createdBy: req.user._id,
-      done: true,
-      system: true,
-    });
-    emit('deal.stage_changed', { kind: 'deal', record: deal, before, user: req.user });
-    if (stage === 'won') {
-      const first = company?.delivery?.[0];
-      if (first && !deal.delivery?.stage) {
-        deal.delivery = { stage: first.key, history: [{ stage: first.key, at: new Date(), by: req.user._id }] };
-        await deal.save();
-      }
-      await onWon(deal, req.user);
-      emit('deal.won', { kind: 'deal', record: deal, before, user: req.user });
-    }
-    if (['won', 'lost'].includes(stage) || before.stage === 'won') await refreshAccountStats(deal.account?._id || deal.account);
-    if (stage === 'lost') emit('deal.lost', { kind: 'deal', record: deal, before, user: req.user });
-    res.json(deal);
+    await moveDealStage(deal, stage, { lostReason, user: req.user });
+    res.json(await deal.populate(populate));
+  }),
+);
+
+/** Tick or untick an item of a stage checklist (any stage, so missed items can be caught up). */
+router.patch(
+  '/:id/checks',
+  authorize('deals', 'update'),
+  asyncHandler(async (req, res) => {
+    const { stage, item, done } = z.object({ stage: z.string().min(1), item: z.string().min(1), done: z.boolean() }).parse(req.body);
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    if (!deal) throw notFound('Deal');
+    await setCheck(deal, stage, item, done, req.user);
+    res.json(await deal.populate(populate));
   }),
 );
 
@@ -153,6 +99,7 @@ router.patch(
 // so history, events and subscriptions stay consistent.
 router.patch('/:id', (req, _res, next) => {
   delete req.body.stage;
+  delete req.body.checks;
   delete req.body.stageHistory;
   delete req.body.delivery;
   next();
@@ -160,6 +107,16 @@ router.patch('/:id', (req, _res, next) => {
 
 makeCrudRouter({
   Model: Deal,
+  // Editing the next step or its date keeps the one open next-step task in step.
+  afterUpdate: async (deal, before, req) => {
+    const open = !['won', 'lost'].includes(deal.stage);
+    if (String(before.nextStepAt || '') !== String(deal.nextStepAt || '') || before.nextStep !== deal.nextStep) {
+      await syncNextStepTask({ deal, dueAt: open ? deal.nextStepAt : null, subject: `${deal.nextStep || 'Next step'}: ${deal.name}`, user: req.user });
+    }
+  },
+  afterCreate: async (deal, req) => {
+    if (deal.nextStepAt) await syncNextStepTask({ deal, dueAt: deal.nextStepAt, subject: `${deal.nextStep || 'Next step'}: ${deal.name}`, user: req.user });
+  },
   resource: 'deals',
   kind: 'deal',
   router,

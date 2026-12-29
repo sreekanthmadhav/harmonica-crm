@@ -1,8 +1,10 @@
+/** Lead status names as people say them ('unqualified' is shown as Not a fit). */
+export const LEAD_STATUS_LABEL = { new: 'New', contacted: 'Contacted', qualified: 'Qualified', unqualified: 'Not a fit', converted: 'Deal started', nurturing: 'Contacted' };
+
 export const LEAD_STATUS_STYLE = {
   new: 'bg-sky-50 text-sky-700 border-sky-200',
   contacted: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   qualified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  nurturing: 'bg-amber-50 text-amber-700 border-amber-200',
   unqualified: 'bg-neutral-100 text-neutral-500 border-neutral-200',
   converted: 'bg-ink text-white border-ink',
 };

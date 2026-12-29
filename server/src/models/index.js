@@ -12,3 +12,4 @@ export { default as Message } from './Message.js';
 export { default as Company } from './Company.js';
 export { default as CallScript } from './CallScript.js';
 export { default as InstallSlot } from './InstallSlot.js';
+export { default as Attachment } from './Attachment.js';

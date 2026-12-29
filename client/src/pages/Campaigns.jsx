@@ -36,6 +36,7 @@ export default function Campaigns() {
   const [launch, setLaunch] = useState(null);
   const { data, loading, reload } = useFetch('/campaigns', { status, limit: 100 });
   const audience = useFetch(launch ? `/campaigns/${launch._id}/audience` : null);
+  const results = useFetch('/campaigns/results');
 
   const doLaunch = async () => {
     try {
@@ -51,7 +52,7 @@ export default function Campaigns() {
   const rows = data?.data || [];
   return (
     <div>
-      <PageHeader kicker="Grow" title="Campaigns" subtitle="Email, WhatsApp, social posts, expos and webinars, with cost per lead"
+      <PageHeader kicker="Grow" title="Campaigns" subtitle="Email, WhatsApp, social posts, expos and webinars, judged by the deals they bring in"
         actions={can('campaigns', 'create') && <button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} /> New campaign</button>} />
       <div className="mb-4"><FilterChips value={status} onChange={setStatus} options={['draft', 'scheduled', 'running', 'completed', 'paused'].map((s) => ({ value: s, label: titleCase(s) }))} /></div>
       {loading && !data ? <PageLoader /> : rows.length ? (
@@ -72,7 +73,13 @@ export default function Campaigns() {
                 {c.objective && <div className="text-[13px] text-neutral-600 mt-3">{c.objective}</div>}
                 <div className="flex items-center gap-3 text-[12px] text-neutral-500 mt-3"><CalendarDays size={13} />{date(c.startDate, { day: 'numeric', month: 'short' })} – {date(c.endDate, { day: 'numeric', month: 'short' })}</div>
                 <div className="mt-4 flex-1"><Funnel m={c.metrics} /></div>
-                <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-neutral-100 text-center">
+                <div className="grid grid-cols-4 gap-2 mt-4 pt-4 border-t border-neutral-100 text-center">
+                  <div><div className="text-[11px] text-neutral-500">Leads</div><div className="text-sm font-semibold">{results.data?.[c._id]?.leads ?? 0}</div></div>
+                  <div><div className="text-[11px] text-neutral-500">Deals started</div><div className="text-sm font-semibold">{results.data?.[c._id]?.deals ?? 0}</div></div>
+                  <div><div className="text-[11px] text-neutral-500">Won</div><div className="text-sm font-semibold text-emerald-700">{results.data?.[c._id]?.won ?? 0}{results.data?.[c._id]?.wonValue ? <span className="block text-[11px] font-normal">{inr(results.data[c._id].wonValue, { compact: true })}</span> : null}</div></div>
+                  <div><div className="text-[11px] text-neutral-500">Cost / won</div><div className="text-sm font-semibold text-brand-700">{results.data?.[c._id]?.won ? inr(c.spend / results.data[c._id].won, { compact: true }) : '—'}</div></div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-2 text-center">
                   <div><div className="text-[11px] text-neutral-500">Budget</div><div className="text-sm font-semibold">{inr(c.budget, { compact: true })}</div></div>
                   <div><div className="text-[11px] text-neutral-500">Spent</div><div className="text-sm font-semibold">{inr(c.spend, { compact: true })}</div></div>
                   <div><div className="text-[11px] text-neutral-500">Cost / lead</div><div className="text-sm font-semibold text-brand-700">{c.metrics.leads ? inr(c.spend / c.metrics.leads, { compact: true }) : '—'}</div></div>

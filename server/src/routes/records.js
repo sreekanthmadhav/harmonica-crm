@@ -51,14 +51,16 @@ export const activities = makeCrudRouter({
   searchFields: ['subject', 'notes'],
   filterFields: ['type', 'done', 'owner', 'lead', 'deal', 'account', 'contact', 'priority'],
   extraFilter: (req) => {
+    // Four lists that never overlap: Overdue (before now), Today (now to the end of the user's day),
+    // Upcoming (after today), Done. tzOffset is the browser's getTimezoneOffset() in minutes.
     const f = {};
-    if (req.query.due === 'overdue') Object.assign(f, { done: false, dueAt: { $lt: new Date() } });
-    if (req.query.due === 'today') {
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
-      Object.assign(f, { done: false, dueAt: { $lte: end } });
-    }
-    if (req.query.due === 'upcoming') Object.assign(f, { done: false, dueAt: { $gte: new Date() } });
+    const now = new Date();
+    const offset = Number(req.query.tzOffset ?? -330) * 60_000;
+    const local = new Date(now.getTime() - offset);
+    const endOfToday = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59, 999) + offset);
+    if (req.query.due === 'overdue') Object.assign(f, { done: false, dueAt: { $lt: now } });
+    if (req.query.due === 'today') Object.assign(f, { done: false, dueAt: { $gte: now, $lte: endOfToday } });
+    if (req.query.due === 'upcoming') Object.assign(f, { done: false, $or: [{ dueAt: { $gt: endOfToday } }, { dueAt: null }] });
     return f;
   },
 });

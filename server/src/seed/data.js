@@ -98,7 +98,7 @@ const companies = [
   ['Galaxy Multiplex', 'Retail & malls', 'Bengaluru'],
 ];
 const sources = ['website', 'whatsapp', 'linkedin', 'referral', 'expo', 'cold_call', 'email_campaign', 'energy_auditor', 'facebook', 'partner'];
-const statuses = ['new', 'new', 'contacted', 'contacted', 'qualified', 'nurturing', 'unqualified', 'qualified', 'new'];
+const statuses = ['new', 'new', 'contacted', 'contacted', 'qualified', 'contacted', 'unqualified', 'qualified', 'new'];
 const useCases = ['Energy monitoring', 'Demand control', 'DG monitoring', 'Transformer monitoring', 'Power quality', 'Predictive maintenance', 'Sub-metering / tenant billing', 'Continuous energy audit', 'Water & pump monitoring'];
 const owners = ['sales1', 'sales2', 'sales3', 'bdm', 'bdm2', 'sales1', 'sales2'];
 
