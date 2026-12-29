@@ -20,7 +20,7 @@ document.querySelectorAll('.shot[data-pins]').forEach((s) => {
 </script></body></html>`;
 fs.writeFileSync(path.join(here, 'book.html'), html);
 const out = process.argv[2] || path.join(here, '..', '..', 'Harmonica_CRM_Sales_Training_Book_v1.pdf');
-const b = await chromium.launch({ channel: 'msedge' });
+const b = await chromium.launch(process.env.PW_CHANNEL === 'none' ? {} : { channel: process.env.PW_CHANNEL || 'msedge' });
 const p = await b.newPage();
 await p.goto('file:///' + path.join(here, 'book.html').replace(/\\/g, '/'), { waitUntil: 'load' });
 await p.waitForTimeout(1500);

@@ -1,8 +1,10 @@
 # Sales training book: "Selling with the CRM"
 
-Reference book for training new sales joiners on the CRM. The design and the framework (8 parts, 32 chapters, one worked example from enquiry to renewal) are **fixed**. Later revisions add to it; they do not redesign it.
+Reference book for training new sales joiners on the CRM. The design and the framework (8 parts, one worked example from enquiry to renewal) are **fixed**. Later revisions add to it; they do not redesign it.
 
-- Current version: `../../Harmonica_CRM_Sales_Training_Book_v2.pdf` (56 pages, A4, 29 Dec 2026). v1 was the first copy shared.
+- Current version: `../../Harmonica_CRM_Sales_Training_Book_v3.pdf` (A4, 30 Dec 2026), 36 chapters.
+- v3 adds Part 7 “Roles, teamwork and managers”: role cards, record visibility, the responsibility (RACI) matrix, the permission matrix (printed from `server/src/config/roles.js`), handing a call up the team, missed-call alerts, Team check and extra permissions. Also My day tabs (Week plan, Asked of others), Undo on lead status, and who can start a deal. Part 8 chapters are renumbered 32–36.
+- v2: 56 pages, 3 flow charts. v1 was the first copy shared.
 - Shows the simplified CRM from branch `claude/crm-simplify-1798563674`.
 
 ## Files
@@ -20,7 +22,7 @@ Reference book for training new sales joiners on the CRM. The design and the fra
 ## Rebuild
 
 1. `python tools/flow.py 02-foundations.html 03-start.html 06-after.html` (only after changing a flow chart)
-2. `PW_FROM=<folder with playwright-core in node_modules>/ node build.mjs ../../Harmonica_CRM_Sales_Training_Book_v3.pdf`
+2. `PW_FROM=<folder with playwright-core in node_modules>/ node build.mjs ../../Harmonica_CRM_Sales_Training_Book_v3.pdf` (uses Microsoft Edge and Segoe UI; `PW_CHANNEL=none` uses plain Chromium for a quick check, with a different font, so page breaks differ)
 3. Check every page for overflow or blank pages, then bump the version in the file name. Never overwrite a version that was shared.
 
 ## Rules for every revision
@@ -31,9 +33,8 @@ Reference book for training new sales joiners on the CRM. The design and the fra
 
 ## Planned for the next revision (owner's request, 29 Dec 2026)
 
-Wait until the software update the owner is describing is done, then:
+Done in v3: screenshots and steps for the hand-over, role and permission changes, with matrices and diagrams. Still to do, when the owner asks:
 
-- Update screenshots and steps for the software changes.
 - More graphics where they help: small diagrams and visual codes (colour or symbol codes) on pages, so the pipeline is easy to read at a glance.
 - Sales and marketing skills, not only CRM clicks: management, sales and marketing methods, training methods and training points.
 - Standardisation: link the habits to recognised international standards and good practice (for example, the ISO 10002 complaints-handling standard and ISO 9001 customer-focus principles, data-privacy rules for consent). Check each reference before quoting it.

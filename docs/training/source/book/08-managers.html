@@ -1,20 +1,323 @@
 <section class="page part">
   <div class="kicker">Part 7</div>
-  <h1>For managers</h1>
-  <p>BDMs and directors use the same records to coach, forecast and plan. If the team keeps the habit, managers never need to ask for a status report.</p>
+  <h1>Roles, teamwork and managers</h1>
+  <p>One customer is often handled by several people: a cold caller, a salesperson, an engineer, the CTO and sometimes the CEO. This part shows who does what, how a call is handed up the team without getting lost, and how managers keep watch.</p>
   <ol>
-    <li><span>27</span>Dashboards and the weekly review</li>
+    <li><span>27</span>Who does what: roles and responsibilities</li>
+    <li><span>28</span>Handing a call up the team</li>
+    <li><span>29</span>When a handed-over call is missed</li>
+    <li><span>30</span>Team check and extra permissions</li>
+    <li><span>31</span>Dashboards and the weekly review</li>
   </ol>
 </section>
 
+<!-- Chapter 27 -->
 <section class="page">
-  <div class="ch-head"><span class="num">27</span><h2>Dashboards and the weekly review</h2></div>
+  <div class="ch-head"><span class="num">27</span><h2>Who does what: roles and responsibilities</h2></div>
+  <p class="lead">Everyone signs in with a <b>role</b>. The role decides which records you see and what you can change. Your job title can be anything; the role is how the CRM knows what to show you.</p>
+  <div class="roles">
+    <div class="role dark"><span class="sc sc-all" style="background:#CC0000">Everyone</span><div class="rt">Role</div><div class="rn">Director (CEO)</div><p>Leads the business. Sees every company, deal and number.</p><ul><li>Approves pricing and big discounts</li><li>Takes senior-to-senior calls</li><li>Chairs the weekly review</li></ul></div>
+    <div class="role"><span class="sc sc-all">Everyone</span><div class="rt">Role</div><div class="rn">Admin</div><p>Runs the CRM itself, not customers.</p><ul><li>Adds people, sets roles and “Reports to”</li><li>Ticks extra permissions</li><li>Products, prices, settings</li></ul></div>
+    <div class="role"><span class="sc sc-team">Team</span><div class="rt">Role</div><div class="rn">BDM</div><p>Business Development Manager. Owns key accounts and a sales team.</p><ul><li>Coaches from the records</li><li>Acts on missed calls in the team</li><li>Approves discounts within limits</li></ul></div>
+    <div class="role"><span class="sc sc-own">Own</span><div class="rt">Role</div><div class="rn">Sales executive</div><p>Works their own leads and deals, from first call to signed order.</p><ul><li>Logs every call in two minutes</li><li>Keeps one dated next step</li><li>Hands calls up when needed</li></ul></div>
+    <div class="role"><span class="sc sc-all">Everyone</span><div class="rt">Role</div><div class="rn">Marketing</div><p>Brings enquiries in and keeps them warm.</p><ul><li>Campaigns, lists, website leads</li><li>Automations and call scripts</li><li>Can qualify leads</li></ul></div>
+    <div class="role"><span class="sc sc-team">Team</span><div class="rt">Role</div><div class="rn">Technical team</div><p>Application engineers and the CTO. Site surveys, demos, technical calls.</p><ul><li>Takes calls sales hands over</li><li>Logs what was found on site</li><li>The CTO sees the engineers' work</li></ul></div>
+    <div class="role"><span class="sc sc-all">Everyone</span><div class="rt">Role</div><div class="rn">Customer success</div><p>Looks after customers once installed.</p><ul><li>Installation and go-live</li><li>Care calls and renewals</li><li>Flags chances for more business</li></ul></div>
+    <div class="role" style="border-style:dashed;border-color:#CC0000"><div class="rt">Small team?</div><div class="rn">One person, two jobs</div><p>Keep the main role and let an admin tick <b>extra permissions</b>, for example Marketing who also starts deals.</p><p style="margin:0"><b>Chapter 30</b></p></div>
+  </div>
+  <h3>Which records you see</h3>
+  <div class="two-1">
+    <div class="diagram" style="margin:0">
+      <svg viewBox="0 0 360 210" role="img" aria-label="Which records each role sees">
+        <rect x="2" y="2" width="356" height="206" rx="14" fill="#111"/>
+        <text x="16" y="24" font-size="11" font-weight="700" fill="#ff6b6b" letter-spacing="1.5">EVERYONE'S RECORDS</text>
+        <text x="16" y="40" font-size="10.5" fill="#ddd">Director, Admin, Marketing, Customer success</text>
+        <rect x="16" y="52" width="328" height="142" rx="11" fill="#fee2e2" stroke="#CC0000" stroke-width="1.5"/>
+        <text x="30" y="72" font-size="11" font-weight="700" fill="#991b1b" letter-spacing="1.5">TEAM'S RECORDS</text>
+        <text x="30" y="88" font-size="10.5" fill="#333">BDM, CTO: their own and their people's</text>
+        <rect x="30" y="100" width="300" height="80" rx="9" fill="#fff" stroke="#111" stroke-width="1.3"/>
+        <text x="44" y="120" font-size="11" font-weight="700" fill="#111" letter-spacing="1.5">OWN RECORDS</text>
+        <text x="44" y="136" font-size="10.5" fill="#333">Sales executive, engineer</text>
+        <text x="44" y="156" font-size="10" fill="#CC0000">+ any customer you were brought onto</text>
+        <text x="44" y="170" font-size="10" fill="#CC0000">by a hand-over (Chapter 28)</text>
+      </svg>
+    </div>
+    <div>
+      <p>“Team” follows <b>Reports to</b> on each person in Team &amp; roles. A BDM sees what their sales executives own; the CTO sees what the engineers own. If “Reports to” is empty, the manager sees nothing of that person.</p>
+      <div class="box rule"><div class="t">Rule for admins</div><p>Every new person gets a role and a <b>Reports to</b> on day one. Missed-call alerts go up this line, so a gap in it is a gap in the alerts.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 27</span>The responsibility matrix, stage by stage</h3>
+  <p>For each step of the journey: who does the work, who answers for it, who is asked, and who is told. There is exactly one <b>A</b> on every line. When the deal owner hands a call to the engineer, the CTO or the CEO, the owner stays <b>A</b>: they asked, and the CRM tells them if it is not made.</p>
+  <div class="legend">
+    <span><span class="rc rc-R">R</span><b>Does it</b> (responsible)</span>
+    <span><span class="rc rc-A">A</span><b>Answers for it</b> (accountable)</span>
+    <span><span class="rc rc-C">C</span><b>Asked first</b> (consulted)</span>
+    <span><span class="rc rc-I">I</span><b>Kept informed</b></span>
+  </div>
+  <table class="raci"><thead><tr><th style="width:37%">Who does what</th><th>Marketing</th><th>Sales<br>executive</th><th>BDM</th><th>Technical<br>team</th><th>CTO</th><th>Director<br>(CEO)</th><th>Customer<br>success</th><th>Admin</th></tr></thead><tbody><tr class="stage"><td colspan="9">Bring in the enquiry</td></tr><tr><td class="k">Campaigns, events, website and lists</td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-I">I</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td></td></tr><tr><td class="k">Import a lead list and give each lead an owner</td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-I">I</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td></td><td></td><td><span class="rc rc-C">C</span></td></tr><tr class="stage"><td colspan="9">First contact</td></tr><tr><td class="k">First call within 24 hours of the enquiry</td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="k">Qualify: need, site, people, time</td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td></td><td></td></tr><tr><td class="k">Start deal</td><td><span class="rc rc-I">I</span></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td></td><td></td><td></td></tr><tr class="stage"><td colspan="9">Win the deal</td></tr><tr><td class="k">Discovery meeting</td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td></td><td></td></tr><tr><td class="k">Site survey</td><td></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-I">I</span></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td></td></tr><tr><td class="k">Pilot / PoC and its success criteria</td><td></td><td><span class="rc rc-C">C</span></td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td><span class="rc rc-I">I</span></td><td></td></tr><tr><td class="k">Quote and proposal</td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-C">C</span></td><td></td><td><span class="rc rc-C">C</span></td><td></td><td></td></tr><tr><td class="k">Discount beyond the normal limit</td><td></td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td></td></tr><tr><td class="k">Data security, hosting, integration questions</td><td></td><td><span class="rc rc-A">A</span></td><td></td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td></td><td></td><td></td></tr><tr><td class="k">Senior-to-senior call for a large or strategic order</td><td></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td><span class="rc rc-R">R</span></td><td></td><td></td></tr><tr><td class="k">Negotiation and the signed order</td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td><span class="rc rc-C">C</span></td><td></td><td></td></tr><tr class="stage"><td colspan="9">After the sale</td></tr><tr><td class="k">Won: closing remark and hand-over to installation</td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td><span class="rc rc-I">I</span></td><td></td></tr><tr><td class="k">Installation and go-live</td><td></td><td><span class="rc rc-I">I</span></td><td></td><td><span class="rc rc-R">R</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td></tr><tr><td class="k">Care calls and renewals</td><td></td><td><span class="rc rc-I">I</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td><span class="rc rc-R">R</span></td><td></td></tr><tr><td class="k">More business from existing customers</td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td></td><td><span class="rc rc-C">C</span></td><td></td></tr><tr><td class="k">Win-back of lost deals and quiet customers</td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td><td></td><td></td><td></td></tr><tr class="stage"><td colspan="9">Running the team</td></tr><tr><td class="k">Weekly pipeline review</td><td></td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-R">R</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td></td></tr><tr><td class="k">Act on missed hand-over calls and quiet users</td><td></td><td></td><td><span class="rc rc-R">R</span></td><td></td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-A">A</span></td><td></td><td></td></tr><tr><td class="k">Call scripts</td><td><span class="rc rc-R">R</span></td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-C">C</span></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td></td></tr><tr><td class="k">Products and price list</td><td><span class="rc rc-C">C</span></td><td><span class="rc rc-I">I</span></td><td></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td><span class="rc rc-R">R</span></td></tr><tr><td class="k">Users, roles and extra permissions</td><td></td><td></td><td></td><td></td><td></td><td><span class="rc rc-A">A</span></td><td></td><td><span class="rc rc-R">R</span></td></tr></tbody></table>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 27</span>What each role can do in the CRM</h3>
+  <p>This is the permission matrix the CRM itself uses, printed from its settings. Admins see the same table under <b>Team &amp; roles → Role permissions</b>.</p>
+  <div class="legend">
+    <span><span class="lv lv-full"></span><b>Full</b>: add, change and delete</span>
+    <span><span class="lv lv-edit"></span><b>Edit</b>: add and change</span>
+    <span><span class="lv lv-view"></span><b>View</b> only</span>
+    <span><span class="lv lv-none"></span>No access</span>
+  </div>
+  <table class="pm"><thead><tr><th>Area</th><th>Director<br>(CEO)</th><th>Admin</th><th>BDM</th><th>Sales<br>executive</th><th>Marketing</th><th>Technical<br>team</th><th>Customer<br>success</th></tr></thead><tbody><tr class="scope"><td class="k">Sees records</td><td><span class="sc sc-all">Everyone</span></td><td><span class="sc sc-all">Everyone</span></td><td><span class="sc sc-team">Team</span></td><td><span class="sc sc-own">Own</span></td><td><span class="sc sc-all">Everyone</span></td><td><span class="sc sc-team">Team</span></td><td><span class="sc sc-all">Everyone</span></td></tr><tr><td class="k">Leads</td><td><span class="lv lv-full"></span><i>start deal</i><i>export</i></td><td><span class="lv lv-full"></span><i>start deal</i><i>export</i></td><td><span class="lv lv-full"></span><i>start deal</i><i>export</i></td><td><span class="lv lv-edit"></span><i>start deal</i></td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Deals and pipeline</td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-edit"></span><i>export</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Accounts</td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-edit"></span><i>export</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td></tr><tr><td class="k">Contacts</td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-full"></span><i>export</i></td><td><span class="lv lv-edit"></span><i>export</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span><i>export</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td></tr><tr><td class="k">Calls, tasks, notes</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td></tr><tr><td class="k">Email and WhatsApp</td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td></tr><tr><td class="k">Call scripts</td><td><span class="lv lv-full"></span><i>publish</i></td><td><span class="lv lv-full"></span><i>publish</i></td><td><span class="lv lv-edit"></span><i>publish</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-full"></span><i>publish</i></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-edit"></span></td></tr><tr><td class="k">Products and prices</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Subscriptions</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-edit"></span></td></tr><tr><td class="k">Campaigns</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Automations</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Reports</td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-none"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Users and roles</td><td><span class="lv lv-edit"></span></td><td><span class="lv lv-full"></span><i>manage</i></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr><tr><td class="k">Companies</td><td><span class="lv lv-full"></span></td><td><span class="lv lv-full"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td><td><span class="lv lv-view"></span></td></tr></tbody></table>
+
+  <div class="two">
+    <div class="box tip"><div class="t">Small words in the cells</div><p><b>start deal</b> turns a lead into a deal. <b>export</b> downloads a list. <b>publish</b> makes a call script the team version. <b>manage</b> resets passwords and changes roles.</p></div>
+    <div class="box trainer"><div class="t">Trainer note</div><p>Show <b>Team &amp; roles → Role permissions</b> live. If a trainee cannot find a button, the first question is always: which role are you signed in with?</p></div>
+  </div>
+</section>
+
+<!-- Chapter 28 -->
+<section class="page">
+  <div class="ch-head"><span class="num">28</span><h2>Handing a call up the team</h2></div>
+  <p class="lead">Some calls need someone more senior or more technical than you. Do not phone them and hope. Hand the call over in <b>Log call</b>: it lands in their My day on the right date, and the CRM checks it happens.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 680 252" role="img" aria-label="Handing the next call up the team">
+      <defs><marker id="h28" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#CC0000"/></marker></defs>
+      <g font-size="11">
+        <rect x="6" y="176" width="122" height="52" rx="9" fill="#fff" stroke="#111" stroke-width="1.4"/>
+        <text x="67" y="198" text-anchor="middle" font-weight="700">Marketing or</text><text x="67" y="213" text-anchor="middle" font-weight="700">cold caller</text>
+        <rect x="140" y="136" width="122" height="52" rx="9" fill="#fff" stroke="#111" stroke-width="1.4"/>
+        <text x="201" y="158" text-anchor="middle" font-weight="700">Sales</text><text x="201" y="173" text-anchor="middle" font-weight="700">executive</text>
+        <rect x="274" y="96" width="122" height="52" rx="9" fill="#fff" stroke="#111" stroke-width="1.4"/>
+        <text x="335" y="118" text-anchor="middle" font-weight="700">Technical team</text><text x="335" y="133" text-anchor="middle">engineer</text>
+        <rect x="408" y="56" width="122" height="52" rx="9" fill="#111"/>
+        <text x="469" y="86" text-anchor="middle" font-weight="700" fill="#fff">CTO</text>
+        <rect x="542" y="16" width="132" height="52" rx="9" fill="#CC0000"/>
+        <text x="608" y="38" text-anchor="middle" font-weight="700" fill="#fff">Director</text><text x="608" y="53" text-anchor="middle" fill="#fff">(CEO)</text>
+        <path d="M100 176 Q 120 150 138 158" fill="none" stroke="#CC0000" stroke-width="1.8" marker-end="url(#h28)"/>
+        <path d="M234 136 Q 254 110 272 118" fill="none" stroke="#CC0000" stroke-width="1.8" marker-end="url(#h28)"/>
+        <path d="M368 96 Q 388 70 406 78" fill="none" stroke="#CC0000" stroke-width="1.8" marker-end="url(#h28)"/>
+        <path d="M502 56 Q 522 30 540 38" fill="none" stroke="#CC0000" stroke-width="1.8" marker-end="url(#h28)"/>
+        <text x="67" y="244" text-anchor="middle" font-size="10" fill="#555">first call, qualifies</text>
+        <text x="201" y="204" text-anchor="middle" font-size="10" fill="#555">owns the deal</text>
+        <text x="335" y="164" text-anchor="middle" font-size="10" fill="#555">survey, demo, specs</text>
+        <text x="469" y="124" text-anchor="middle" font-size="10" fill="#555">security, hosting,</text>
+        <text x="469" y="137" text-anchor="middle" font-size="10" fill="#555">custom features</text>
+        <text x="608" y="84" text-anchor="middle" font-size="10" fill="#555">big or strategic</text>
+        <text x="608" y="97" text-anchor="middle" font-size="10" fill="#555">orders</text>
+        <rect x="300" y="196" width="374" height="40" rx="20" fill="#f6f6f6" stroke="#bbb" stroke-dasharray="4 3"/>
+        <text x="487" y="213" text-anchor="middle" font-size="10.5" fill="#111" font-weight="700">Each person logs their own call.</text>
+        <text x="487" y="228" text-anchor="middle" font-size="10.5" fill="#111">The next step then comes back to the deal owner.</text>
+      </g>
+    </svg>
+  </div>
+  <table>
+    <thead><tr><th style="width:46%">The customer needs</th><th style="width:24%">Hand the next call to</th><th>What to put in the brief</th></tr></thead>
+    <tbody>
+      <tr><td>A site survey, a technical demo, “will it work with our meters?”</td><td class="k">Technical team</td><td>Site, quantities, signal, contact on site</td></tr>
+      <tr><td>Data security, hosting, an integration or a custom feature</td><td class="k">CTO</td><td>The exact question and who asked it</td></tr>
+      <tr><td>A price below your limit, payment terms, a partnership</td><td class="k">BDM, then Director</td><td>The quote, what they asked, your view</td></tr>
+      <tr><td>A senior-to-senior call before a large or strategic order</td><td class="k">Director (CEO)</td><td>Value, decision date, who they will speak to</td></tr>
+      <tr><td>Installation dates or a problem after go-live</td><td class="k">Customer success</td><td>Site, device, what the customer saw</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 28</span>Handing over in Log call</h3>
+  <p>Vivek has fixed the site survey with Ravi at Flowline Pumps. The survey itself is for the engineer, Priya. He logs his call as usual, then picks her under <b>Who makes this call</b>.</p>
+  <figure>
+    <div class="shot" style="width:74%;margin:0 auto" data-pins="46,28.6 20.5,41 69.5,51"><img src="shots/60-logcall-handoff.png"/></div>
+    <figcaption><b>Log call on the Flowline deal:</b> next step, date, and the person who will make it.</figcaption>
+  </figure>
+  <ol class="keys">
+    <li><b>Who makes this call.</b> The list shows the deal owner first, then your managers up the line, then the technical team, then everyone else.</li>
+    <li><b>The brief.</b> What the customer asked and what to cover, so the person can call without asking you first.</li>
+    <li><b>Save.</b> The call lands in their My day on that date, with an alert in the bell and an email.</li>
+  </ol>
+  <div class="two">
+    <div class="box good"><div class="t">A good brief</div><p>“12 cooling-water pumps, 30 to 75 kW, and 6 feeders on the LT panel. Wi-Fi weak near the pump house, 4G fine. Collect the SLD and photos.”</p></div>
+    <div class="box bad"><div class="t">A poor brief</div><p>“Please visit the site.” The engineer has to phone you first, and the customer feels the gap.</p></div>
+  </div>
+  <figure>
+    <div class="shot" style="width:86%;margin:0 auto" data-pins="63.2,81"><img src="shots/61-deal-handed.png" style="height:40mm;object-fit:cover;object-position:top"/></div>
+    <figcaption><b>The deal after saving.</b> The next-step banner shows who will make the call, marked <b>handed over</b>. Priya is now on this customer's record, so she can open it.</figcaption>
+  </figure>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 28</span>What the other person sees</h3>
+  <div class="two">
+    <figure><div class="shot"><img src="shots/62-bell-engineer.png" style="height:70mm;object-fit:cover;object-position:right top"/></div><figcaption><b>The bell.</b> “Vivek asked you to call…”, with the brief. The same alert goes by email.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/63-weekplan-engineer.png" style="height:70mm;object-fit:cover;object-position:left top"/></div><figcaption><b>My day → Week plan</b>, grouped by day. Each handed-over call says who asked.</figcaption></figure>
+  </div>
+  <h3>And for the person who asked</h3>
+  <figure>
+    <div class="shot" style="width:86%;margin:0 auto"><img src="shots/64-asked-of-others.png" style="height:62mm;object-fit:cover;object-position:left top"/></div>
+    <figcaption><b>My day → Asked of others:</b> every call you handed to someone else that is not made yet, with the date and the person.</figcaption>
+  </figure>
+  <div class="diagram">
+    <svg viewBox="0 0 680 92" role="img" aria-label="After the handed-over call">
+      <defs><marker id="a28" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+      <g font-size="11" text-anchor="middle">
+        <rect x="4" y="18" width="150" height="56" rx="10" fill="#fff" stroke="#111" stroke-width="1.4"/><text x="79" y="42" font-weight="700">Priya visits and</text><text x="79" y="58" font-weight="700">logs her call</text>
+        <path d="M154 46 L 172 46" stroke="#555" stroke-width="1.5" marker-end="url(#a28)"/>
+        <rect x="174" y="18" width="150" height="56" rx="10" fill="#fff" stroke="#111" stroke-width="1.4"/><text x="249" y="42">Her step closes;</text><text x="249" y="58">Vivek is told in the bell</text>
+        <path d="M324 46 L 342 46" stroke="#555" stroke-width="1.5" marker-end="url(#a28)"/>
+        <rect x="344" y="18" width="150" height="56" rx="10" fill="#fff" stroke="#111" stroke-width="1.4"/><text x="419" y="42">Her next step goes</text><text x="419" y="58">back to Vivek</text>
+        <path d="M494 46 L 512 46" stroke="#555" stroke-width="1.5" marker-end="url(#a28)"/>
+        <rect x="514" y="18" width="162" height="56" rx="28" fill="#CC0000"/><text x="595" y="42" fill="#fff" font-weight="700">Vivek sends the</text><text x="595" y="58" fill="#fff" font-weight="700">proposal (Chapter 14)</text>
+      </g>
+    </svg>
+  </div>
+  <div class="box rule"><div class="t">Rule</div><p>Whoever makes the call logs it, in the CRM, the same day. A handed-over call is only “made” when it is logged: until then, the asker and the managers will be alerted.</p></div>
+</section>
+
+<!-- Chapter 29 -->
+<section class="page">
+  <div class="ch-head"><span class="num">29</span><h2>When a handed-over call is missed</h2></div>
+  <p class="lead">A customer who asked for the CTO and never heard back is a customer we are about to lose. The CRM watches every handed-over call and raises the alarm in two steps.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Missed call alerts, as a timeline">
+      <g font-size="10.5">
+        <line x1="40" y1="62" x2="650" y2="62" stroke="#111" stroke-width="2"/>
+        <rect x="430" y="56" width="220" height="12" fill="#fee2e2"/>
+        <circle cx="60" cy="62" r="9" fill="#111"/>
+        <circle cx="230" cy="62" r="9" fill="#fff" stroke="#111" stroke-width="2"/>
+        <circle cx="410" cy="62" r="10" fill="#fff" stroke="#CC0000" stroke-width="3"/>
+        <circle cx="590" cy="62" r="11" fill="#CC0000"/>
+        <text x="60" y="38" text-anchor="middle" font-weight="700" font-size="11.5">Handed over</text>
+        <text x="230" y="38" text-anchor="middle" font-weight="700" font-size="11.5">Due time</text>
+        <text x="410" y="38" text-anchor="middle" font-weight="700" font-size="11.5" fill="#CC0000">+ 2 hours</text>
+        <text x="590" y="38" text-anchor="middle" font-weight="700" font-size="11.5" fill="#CC0000">+ 24 hours</text>
+        <text x="60" y="94" text-anchor="middle">Bell + email to</text><text x="60" y="108" text-anchor="middle">the caller</text>
+        <text x="230" y="94" text-anchor="middle">In their My day,</text><text x="230" y="108" text-anchor="middle">Today tab</text>
+        <text x="410" y="94" text-anchor="middle" font-weight="700">Reminder</text><text x="410" y="108" text-anchor="middle">to the caller, the asker</text><text x="410" y="122" text-anchor="middle">and the deal owner</text>
+        <text x="590" y="94" text-anchor="middle" font-weight="700" fill="#CC0000">“Customer at risk”</text><text x="590" y="108" text-anchor="middle">to the managers above</text><text x="590" y="122" text-anchor="middle">the caller, asker and owner</text>
+        <rect x="40" y="146" width="610" height="34" rx="17" fill="#ecfdf5" stroke="#059669" stroke-width="1.3"/>
+        <text x="345" y="167" text-anchor="middle" fill="#065f46" font-weight="700">Logged at any point? The alarms stop, and the asker is told the call was made.</text>
+      </g>
+    </svg>
+  </div>
+  <div class="two-1">
+    <figure><div class="shot"><img src="shots/65-bell-director.png" style="height:82mm;object-fit:cover;object-position:right top"/></div><figcaption><b>The director's bell:</b> “Customer at risk: Coastal Seafoods Exports has not been called”, with who was to call, who asked, and how late it is.</figcaption></figure>
+    <div>
+      <h3 style="margin-top:0">Who hears what</h3>
+      <table class="tight">
+        <thead><tr><th>Person</th><th>Gets</th></tr></thead>
+        <tbody>
+          <tr><td class="k">The caller</td><td>New call, then “Overdue”, then “Still not called. Your manager has been told”</td></tr>
+          <tr><td class="k">The asker</td><td>“Not called yet” at 2 hours, “Customer at risk” at 24</td></tr>
+          <tr><td class="k">Deal owner</td><td>The same as the asker, if it is someone else</td></tr>
+          <tr><td class="k">Managers</td><td>“Customer at risk” at 24 hours: the person each of them “Reports to”</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Every alert is in the bell and also sent by email, with a link to the customer.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 29</span>What the manager does</h3>
+  <figure>
+    <div class="shot" style="width:86%;margin:0 auto"><img src="shots/66-attention-bdm.png" style="height:96mm;object-fit:cover;object-position:left top"/></div>
+    <figcaption><b>My day → Needs attention, BDM view.</b> The first box is <b>Handed-over calls not made</b>; below it, people who have calls waiting and have not opened the CRM for 3 days.</figcaption>
+  </figure>
+  <div class="card">
+    <h3>When “Customer at risk” arrives: four steps, the same day</h3>
+    <ol class="steps">
+      <li>Open the customer from the alert and read the last two calls and the brief.</li>
+      <li>Call the person who was to make the call. Is it still right for them, today?</li>
+      <li>If not, hand it to someone else in <b>Log call</b>, with a new date. The asker sees the change.</li>
+      <li>If the customer has waited more than a day, the deal owner calls the customer first to say who will call and when.</li>
+    </ol>
+  </div>
+  <div class="box say"><div class="t">Say it like this · when the call was missed</div><p>“Ravi, I'm sorry: our CTO was to call you yesterday about hosting. He will call you today at four. I wanted you to hear it from me first.”</p></div>
+</section>
+
+<!-- Chapter 30 -->
+<section class="page">
+  <div class="ch-head"><span class="num">30</span><h2>Team check and extra permissions</h2></div>
+  <p class="lead"><b>Team check</b> shows managers, on one page, who has calls waiting, who is late, and when each person last used the CRM. It appears in the menu for anyone who has people reporting to them.</p>
+  <figure>
+    <div class="shot"><img src="shots/67-team-check.png" style="height:100mm;object-fit:cover;object-position:left top"/></div>
+    <figcaption><b>Team check, director view.</b> People with late calls and no recent sign-in are shown first, in red.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th style="width:25%">Column</th><th>Means</th><th style="width:32%">Act when</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Last used the CRM</td><td>The last time the person opened any page</td><td>More than 3 days, with calls waiting</td></tr>
+      <tr><td class="k">Calls waiting / Late</td><td>Open next steps they must make, and how many are past due</td><td>Any late call on a handed-over customer</td></tr>
+      <tr><td class="k">Handed to them</td><td>Calls other people gave them</td><td>Many at once: share the load</td></tr>
+      <tr><td class="k">Asked of others</td><td>Calls they gave to someone else</td><td>Read with the other person's late count</td></tr>
+      <tr><td class="k">Calls, last 7 days</td><td>Calls and visits they logged</td><td>Zero, or far below the team</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="page">
+  <h3><span class="tag">Chapter 30</span>Extra permissions: one person, several jobs <span class="new">New</span></h3>
+  <p>In a small team the marketing person may also start deals, or the salesperson may also edit the price list. Keep each person's role, and let an admin or director tick <b>extra permissions</b> for them. As the team grows, untick them; nobody's role has to change.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 680 118" role="img" aria-label="Role plus extra permissions">
+      <g font-size="11">
+        <rect x="4" y="12" width="170" height="94" rx="12" fill="#fff" stroke="#111" stroke-width="1.5"/>
+        <text x="20" y="34" font-size="9.5" font-weight="700" fill="#CC0000" letter-spacing="1.5">ROLE</text>
+        <text x="20" y="54" font-weight="700" font-size="13">Marketing</text>
+        <text x="20" y="74" fill="#444">Campaigns, leads,</text><text x="20" y="90" fill="#444">automations, scripts</text>
+        <text x="196" y="68" font-size="28" font-weight="800" text-anchor="middle">+</text>
+        <rect x="218" y="12" width="210" height="94" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="234" y="34" font-size="9.5" font-weight="700" fill="#059669" letter-spacing="1.5">EXTRAS TICKED BY ADMIN</text>
+        <text x="234" y="56" fill="#065f46">✓ Start deals from leads</text>
+        <text x="234" y="74" fill="#065f46">✓ Work on deals and the pipeline</text>
+        <text x="234" y="92" fill="#065f46">✓ Products and prices</text>
+        <text x="450" y="68" font-size="28" font-weight="800" text-anchor="middle">=</text>
+        <rect x="472" y="12" width="204" height="94" rx="12" fill="#111"/>
+        <text x="488" y="34" font-size="9.5" font-weight="700" fill="#ff6b6b" letter-spacing="1.5">WHAT NEHA CAN DO</text>
+        <text x="488" y="56" fill="#fff">Bring the lead in, qualify it,</text><text x="488" y="74" fill="#fff">start the deal and quote it.</text>
+        <text x="488" y="92" fill="#bbb" font-size="10">Extras only add; they never remove.</text>
+      </g>
+    </svg>
+  </div>
+  <div class="two-1">
+    <figure><div class="shot"><img src="shots/69-extra-permissions.png" style="height:92mm;object-fit:cover;object-position:right top"/></div><figcaption><b>Team &amp; roles → click the person.</b> Items the role already allows are greyed out, marked “already in their role”.</figcaption></figure>
+    <div>
+      <table class="tight">
+        <thead><tr><th>Extra permission</th></tr></thead>
+        <tbody>
+          <tr><td>Start deals from leads</td></tr>
+          <tr><td>Work on deals and the pipeline</td></tr>
+          <tr><td>Add and work on leads</td></tr>
+          <tr><td>Create and launch campaigns</td></tr>
+          <tr><td>Manage automations</td></tr>
+          <tr><td>Add and change products and prices</td></tr>
+          <tr><td>Manage subscriptions and renewals</td></tr>
+          <tr><td>Publish call scripts</td></tr>
+          <tr><td>Export data</td></tr>
+          <tr><td>See reports</td></tr>
+          <tr><td>See their team's records</td></tr>
+          <tr><td>See everyone's records</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="two">
+    <div class="box rule"><div class="t">Rules</div><ul><li>Only an admin or a director can tick or untick.</li><li>Every change is recorded: who, when, what.</li><li>The person gets a note in the bell, and sees the change after reloading the CRM.</li></ul></div>
+    <div class="box tip"><div class="t">Where they show</div><p>On the person's card in Team &amp; roles, under <b>Also allowed</b>. Check these cards each quarter and untick what is no longer needed.</p></div>
+  </div>
+</section>
+
+<!-- Chapter 31 -->
+<section class="page">
+  <div class="ch-head"><span class="num">31</span><h2>Dashboards and the weekly review</h2></div>
   <p class="lead">The Dashboard shows each person's numbers against target, the pipeline by stage, and what is slipping. It is only as true as the logging behind it.</p>
   <figure>
-    <div class="shot" style="width:72%;margin:0 auto"><img src="shots/48-dashboard-bdm.png"/></div>
+    <div class="shot" style="width:60%;margin:0 auto"><img src="shots/48-dashboard-bdm.png"/></div>
     <figcaption><b>Dashboard, BDM view:</b> the team's pipeline, won value, follow-ups due and activity.</figcaption>
   </figure>
-  <h3>The weekly pipeline review: 30 minutes, same agenda every week</h3>
+  <h3>The weekly pipeline review: 35 minutes, same agenda every week</h3>
   <table>
     <thead><tr><th style="width:8%">Min</th><th style="width:30%">Look at</th><th>Ask</th></tr></thead>
     <tbody>
@@ -22,6 +325,7 @@
       <tr><td>10</td><td class="k">Pipeline, red and amber cards</td><td>What is blocking it? What help do you need? Is the next step real?</td></tr>
       <tr><td>5</td><td class="k">Proposal sent and Negotiation</td><td>Expected close date and value still true? Who signs?</td></tr>
       <tr><td>5</td><td class="k">Won and lost this week</td><td>Closing remarks complete? Lost reasons honest, win-back dates set?</td></tr>
+      <tr><td>5</td><td class="k">Team check</td><td>Any handed-over call late? Anyone with calls waiting who has not opened the CRM (Chapter 30)?</td></tr>
       <tr><td>5</td><td class="k">Customers</td><td>Renewals in 60 days, customers gone quiet, expansion chances.</td></tr>
     </tbody>
   </table>
@@ -32,7 +336,7 @@
 </section>
 
 <section class="page">
-  <h3><span class="tag">Chapter 27</span>Director's view</h3>
+  <h3><span class="tag">Chapter 31</span>Director's view</h3>
   <figure>
     <div class="shot"><img src="shots/49-dashboard-director.png"/></div>
     <figcaption><b>Dashboard, director view</b>, across all companies in the group: sales this month, recurring revenue, pipeline by company and stage.</figcaption>
@@ -43,7 +347,7 @@
     <tbody>
       <tr><td class="k">Many red cards on one person's board</td><td>Calls happen but are not logged, or the person is overloaded.</td></tr>
       <tr><td class="k">Deals jump from Discovery to Won</td><td>The deal was entered only at the end. The middle was lost.</td></tr>
-      <tr><td class="k">Notes like “called”, “follow up”</td><td>Retrain on Chapter 7 and Chapter 28.</td></tr>
+      <tr><td class="k">Notes like “called”, “follow up”</td><td>Retrain on Chapter 7 and Chapter 32.</td></tr>
       <tr><td class="k">Leads without source or campaign</td><td>Marketing results are under-counted.</td></tr>
       <tr><td class="k">Few lost deals</td><td>Dead deals are being left open. Clean up together.</td></tr>
     </tbody>
