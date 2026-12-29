@@ -63,7 +63,7 @@ await step('04-myday', async () => {
   await go('/activities');
   await p.getByRole('button', { name: /^Overdue/ }).first().click().catch(() => p.getByText('Overdue').first().click());
   await shot('04-myday-overdue');
-  await p.getByText('Upcoming').first().click(); await shot('04-myday-upcoming');
+  await p.getByText('Week plan', { exact: true }).first().click(); await shot('04-myday-week');
   await p.getByText('Needs attention').first().click(); await shot('04-myday-attention', { wait: 1500 });
 });
 await step('05-leads', async () => { await go('/leads'); await shot('05-leads'); });
@@ -158,21 +158,26 @@ await step('18-quote', async () => {
   await sel.scrollIntoViewIfNeeded();
   const opts = await sel.locator('option').allTextContents();
   console.log('products:', opts.join(' | '));
-  for (const want of [/vibration/i, /gateway/i, /meter/i, /cloud|platform|plan/i, /install/i]) { const o = opts.find((x) => want.test(x)); if (o) { await sel.selectOption({ label: o }); await wait(400); } }
-  const qty = p.locator('table input[type=number]');
-  const n = await qty.count();
-  const rows = await p.locator('table tbody tr').allTextContents();
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const q = /vibration/i.test(r) ? 12 : /meter/i.test(r) ? 6 : /gateway/i.test(r) ? 2 : 1;
-    await qty.nth(i * 3).fill(String(q)).catch(() => {});
+  // The worked example: 12 VibeNodes, 2 gateways, 6 MeterNodes, 20 installation points, Cloud Standard for 20 devices.
+  const lines = [[/VibeNode V1/, 12], [/Micro IoT Gateway/, 2], [/MeterNode 1P/, 6], [/Installation & commissioning/, 20], [/Cloud: Standard/, 20]];
+  for (const [re] of lines) { const o = opts.find((x) => re.test(x)); if (!o) throw new Error('no product ' + re); await sel.selectOption({ label: o }); await wait(400); }
+  const rows = p.locator('table tbody tr');
+  const n = await rows.count();
+  for (let i = 0; i < n; i++) {
+    const t = await rows.nth(i).textContent();
+    const l = lines.find(([re]) => re.test(t));
+    if (l) await rows.nth(i).locator('input[type=number]').first().fill(String(l[1]));
   }
   const quoteSec = p.getByText('Quote: products & services').first();
   await quoteSec.scrollIntoViewIfNeeded(); await p.mouse.wheel(0, -120);
   await shot('18-quote-editing');
-  await p.getByRole('button', { name: /Save quote/ }).click().catch(() => {}); await wait(2000);
+  await p.getByRole('button', { name: /Save quote/ }).click(); await wait(2500);
   await quoteSec.scrollIntoViewIfNeeded(); await p.mouse.wheel(0, -120);
   await shot('18-quote-saved');
+  await p.locator('xpath=//*[normalize-space(text())="Quote: products & services"]/ancestor::*[contains(@class,"card") or contains(@class,"rounded")][1]').first().screenshot({ path: `${OUT}/18-quote-final.png` });
+  console.log('shot 18-quote-final');
+  const d = (await api('GET', '/deals/' + dealPath().split('/').pop())).data || {};
+  console.log('QUOTE', d.oneTimeValue, d.mrr, d.firstYearValue);
 });
 
 await step('19-email', async () => {
@@ -246,12 +251,6 @@ async function shotEl(name, loc, pad = 16) {
 }
 const section = (title) => p.getByText(title, { exact: true }).first().locator('xpath=ancestor::*[contains(@class,"card") or contains(@class,"rounded")][1]');
 
-await step('32-quote', async () => {
-  await go(dealPath());
-  await shotEl('18-quote-final', section('Quote: products & services'));
-  await shotEl('33-stage-checklist', section('Stage checklist')).catch(() => {});
-});
-
 await step('34-whatsapp', async () => {
   await go(dealPath());
   await p.getByText('Email / WhatsApp').first().click(); await wait(1000);
@@ -262,7 +261,7 @@ await step('34-whatsapp', async () => {
 
 await step('35-myday', async () => {
   await go('/activities');
-  for (const t of ['Overdue', 'Today', 'Upcoming', 'Done']) { await p.getByText(t, { exact: true }).first().click(); await shot('35-myday-' + t.toLowerCase(), { wait: 1200 }); }
+  for (const t of ['Overdue', 'Today', 'Week plan', 'Done']) { await p.getByText(t, { exact: true }).first().click(); await shot('35-myday-' + t.split(' ')[0].toLowerCase(), { wait: 1200 }); }
   await p.getByText('Needs attention').first().click(); await wait(1500); await shot('35-myday-attention');
   await p.mouse.wheel(0, 800); await shot('35-myday-attention-2');
 });
@@ -353,31 +352,6 @@ await step('52-campaigns-mkt', async () => {
   await p.keyboard.press('Escape');
   await go('/automations'); await shot('43-automations');
   await go('/'); await shot('53-dashboard-marketing');
-});
-
-await step('60-quote-plan', async () => {
-  await login('sales@harmonica.local');
-  await go(dealPath());
-  const sel = p.locator('select').filter({ hasText: 'Add a product or plan' }).first();
-  const opts = await sel.locator('option').allTextContents();
-  const o = opts.find((x) => /Cloud: Standard/.test(x));
-  await sel.selectOption({ label: o }); await wait(500);
-  const rows = p.locator('table tbody tr');
-  const last = rows.last();
-  await last.locator('input[type=number]').first().fill('20');
-  await p.getByRole('button', { name: /Save quote/ }).click(); await wait(2500);
-  await shotEl('18-quote-final', section('Quote: products & services'));
-});
-
-await step('61-quote-el', async () => {
-  await login('sales@harmonica.local');
-  await go(dealPath());
-  const rows = p.locator('table tbody tr');
-  const n = await rows.count();
-  for (let i = 0; i < n; i++) { const t = await rows.nth(i).textContent(); if (/Installation/.test(t)) await rows.nth(i).locator('input[type=number]').first().fill('20'); }
-  await p.getByRole('button', { name: /Save quote/ }).click().catch(() => {}); await wait(2500);
-  await section('Quote: products & services').screenshot({ path: `${OUT}/18-quote-final.png` });
-  console.log('shot 18-quote-final');
 });
 
 await b.close();
