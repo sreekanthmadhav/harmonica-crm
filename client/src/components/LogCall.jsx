@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Phone, Check } from 'lucide-react';
+import { Phone, Check, UserRoundCheck } from 'lucide-react';
+import { useFetch } from '../api/hooks.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { useToast } from './Toast.jsx';
 import { Spinner } from './ui.jsx';
@@ -33,8 +35,12 @@ export default function LogCall({ lead, deal, stages = [], onDone }) {
     type: 'call', outcome: 'connected', notes: '',
     leadStatus: lead?.status === 'new' ? 'contacted' : lead?.status,
     stage: deal?.stage, checks: [], lostReason: '',
-    nextStep: deal?.nextStep || '', nextStepAt: '',
+    nextStep: deal?.nextStep || '', nextStepAt: '', by: '', brief: '',
   });
+  const { session } = useAuth();
+  const people = useFetch('/team/people').data?.data || [];
+  const ownerId = String(record?.owner?._id || record?.owner || '');
+  const handedTo = f.by && f.by !== ownerId ? people.find((p) => p._id === f.by) : null;
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const closing = lead ? f.leadStatus === 'unqualified' : ['won', 'lost'].includes(f.stage);
@@ -48,10 +54,11 @@ export default function LogCall({ lead, deal, stages = [], onDone }) {
         type: f.type, outcome: f.outcome, notes: f.notes || undefined,
         nextStep: f.nextStep || undefined,
         nextStepAt: closing ? null : f.nextStepAt ? new Date(f.nextStepAt).toISOString() : undefined,
+        ...(!closing && f.by ? { nextStepBy: f.by, handoffNote: handedTo ? f.brief || undefined : undefined } : {}),
         ...(lead ? { leadStatus: f.leadStatus } : { stage: f.stage, checks: f.checks, lostReason: f.lostReason || undefined }),
       });
-      toast('Saved. The next step is in My day.');
-      setF((x) => ({ ...x, notes: '', checks: [], nextStepAt: '' }));
+      toast(handedTo ? `Saved. ${handedTo.name} gets the call in their My day, with an alert.` : 'Saved. The next step is in My day.');
+      setF((x) => ({ ...x, notes: '', checks: [], nextStepAt: '', by: '', brief: '' }));
       onDone?.();
     } catch (err) {
       toast(err.message, 'error');
@@ -132,6 +139,16 @@ export default function LogCall({ lead, deal, stages = [], onDone }) {
             ))}
           </div>
           {needsDate && <div className="text-[12px] text-red-600 mt-2">Pick a date: every open {deal ? 'deal' : 'lead'} keeps one dated next step.</div>}
+          <div className="mt-3">
+            <div className="label flex items-center gap-1.5"><UserRoundCheck size={13} /> Who makes this call</div>
+            <WhoCalls people={people} value={f.by} onChange={(v) => set('by', v)} ownerId={ownerId} meId={String(session?.user?._id || session?.user?.id || '')} ownerName={record?.owner?.name} />
+            {handedTo && (
+              <div className="mt-2 rounded-lg bg-indigo-50 border border-indigo-100 p-2.5">
+                <div className="text-[12.5px] text-indigo-900 mb-1.5">{handedTo.name} gets this in their My day on that date, with an alert and an email. If it is not made, you are told after 2 hours and the managers after a day.</div>
+                <textarea className="input bg-white" rows={2} value={f.brief} onChange={(e) => set('brief', e.target.value)} placeholder={`Brief for ${handedTo.name.split(' ')[0]}: what the customer asked, what to cover on the call`} />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -141,5 +158,27 @@ export default function LogCall({ lead, deal, stages = [], onDone }) {
         </button>
       </div>
     </div>
+  );
+}
+
+const GROUPS = [['manager', 'My managers'], ['technical', 'Technical team'], ['report', 'My team'], ['other', 'Others']];
+
+/** The person picker: the record's owner first, then the caller's managers up the line, the technical team and the rest. */
+function WhoCalls({ people, value, onChange, ownerId, meId, ownerName }) {
+  const owner = people.find((p) => p._id === ownerId);
+  const ownerLabel = ownerId && ownerId === meId ? 'Me' : `${owner?.name || ownerName || 'The owner'} (owner)`;
+  return (
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{ownerLabel}</option>
+      {ownerId !== meId && meId && people.some((p) => p._id === meId) && <option value={meId}>Me</option>}
+      {GROUPS.map(([rel, label]) => {
+        const list = people.filter((p) => p.relation === rel && p._id !== ownerId);
+        return list.length ? (
+          <optgroup key={rel} label={label}>
+            {list.map((p) => <option key={p._id} value={p._id}>{p.name} · {p.title || p.roleLabel}</option>)}
+          </optgroup>
+        ) : null;
+      })}
+    </select>
   );
 }

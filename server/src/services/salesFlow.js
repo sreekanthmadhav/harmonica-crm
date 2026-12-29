@@ -3,6 +3,7 @@ import { stagesOf } from '../models/Company.js';
 import { emit } from './events.js';
 import { refreshAccountStats } from './customers.js';
 import { badRequest } from '../utils/httpError.js';
+import { announceHandoff, announceHandoffDone } from './handoffs.js';
 
 /**
  * The sales flow in one place (docs/SALES_FLOW.md):
@@ -87,28 +88,57 @@ export async function ensureAccountAndContact(lead, user) {
  * Keep exactly one open "next step" task for a lead or deal, due when its next step is due.
  * Passing no date closes it (a closed lead or deal needs no next step).
  */
-export async function syncNextStepTask({ lead, deal, dueAt, subject, owner, firm, user }) {
+export async function syncNextStepTask({ lead, deal, dueAt, subject, owner, firm, user, assignee, note, call }) {
   const ref = deal ? { deal: id(deal) } : { lead: id(lead) };
   const open = await Activity.findOne({ ...ref, role: 'next_step', done: false });
+  // A logged call on a handed-over step means it was made: close it (kept in the history) and tell whoever asked.
+  // An ordinary next step simply moves on to the new date.
+  const made = Boolean(open && call && open.handoff);
+  if (made) {
+    open.done = true;
+    open.outcome = call.outcome;
+    await open.save();
+    await announceHandoffDone(open, call, user);
+  }
+  const current = made ? null : open;
   if (!dueAt) {
-    if (open) await Activity.updateOne({ _id: open._id }, { $set: { done: true, completedAt: new Date() } });
+    if (current) await Activity.updateOne({ _id: current._id }, { $set: { done: true, completedAt: new Date() } });
     return null;
   }
   const record = deal || lead;
+  // Edits that do not say who calls keep a handed-over call with the person it was handed to.
+  const keep = !assignee && current?.handoff ? current : null;
+  const caller = id(assignee) || id(keep?.owner) || id(owner) || id(record.owner) || user?._id;
+  // Handed over: someone other than the record's owner makes this call (technical team, manager, CTO, CEO).
+  const handoff = Boolean(assignee || keep) && String(caller) !== String(id(record.owner));
   const fields = {
     subject: subject || 'Follow up',
     dueAt,
-    owner: id(owner) || id(record.owner) || user?._id,
+    owner: caller,
     firm: id(firm) || id(record.firm),
     account: id(record.account) || id(record.convertedAccount),
     contact: id(record.contact) || id(record.convertedContact),
+    handoff,
+    requestedBy: handoff ? (keep ? keep.requestedBy : user?._id) : undefined,
+    escalate: true,
   };
-  if (open) {
-    Object.assign(open, fields);
-    await open.save();
-    return open;
+  if (note !== undefined) fields.notes = note || undefined;
+  let task;
+  const newCaller = !current || String(current.owner) !== String(caller);
+  if (current) {
+    if (newCaller || new Date(current.dueAt).getTime() !== new Date(dueAt).getTime()) Object.assign(fields, { escalationLevel: 0, escalatedAt: undefined });
+    Object.assign(current, fields);
+    task = await current.save();
+  } else {
+    task = await Activity.create({ ...ref, ...fields, type: 'call', role: 'next_step', system: true, createdBy: user?._id });
   }
-  return Activity.create({ ...ref, ...fields, type: 'call', role: 'next_step', system: true, createdBy: user?._id });
+  if (handoff && newCaller) {
+    // Bring the caller (and whoever asked) onto the record so they can open it and log the call.
+    const Model = deal ? Deal : Lead;
+    await Model.updateOne({ _id: record._id }, { $addToSet: { team: { $each: [caller, user?._id].filter((u) => u && String(u) !== String(id(record.owner))) } } });
+    if (String(caller) !== String(user?._id)) await announceHandoff(task, user);
+  }
+  return task;
 }
 
 /** When a deal is won: mark the account as a customer and open subscriptions for its recurring lines. */

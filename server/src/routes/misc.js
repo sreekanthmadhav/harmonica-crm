@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { Lead, Account, Contact, Deal, Activity, Message } from '../models/index.js';
-import { scopeFilter } from '../middleware/auth.js';
+import { scopeFilter, recordScope } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { can, ROLES, PERMISSIONS } from '../config/roles.js';
 import * as pipeline from '../config/pipeline.js';
@@ -59,7 +59,8 @@ router.get(
     const Model = { lead: Lead, account: Account, contact: Contact, deal: Deal }[kind];
     if (!Model || !mongoose.isValidObjectId(id)) throw badRequest('Bad record');
     if (!can(req.user.role, `${kind}s`, 'read')) throw forbidden();
-    if (!(await Model.exists({ _id: id, ...(await scopeFilter(req.user)), ...(['lead', 'deal'].includes(kind) ? req.companyFilter : {}) }))) throw notFound();
+    const scope = ['lead', 'deal'].includes(kind) ? await recordScope(req.user) : await scopeFilter(req.user);
+    if (!(await Model.exists({ _id: id, ...scope, ...(['lead', 'deal'].includes(kind) ? req.companyFilter : {}) }))) throw notFound();
     const [activities, messages] = await Promise.all([
       Activity.find({ [kind]: id, ...(['lead', 'deal'].includes(kind) ? {} : req.companyFilter) }).sort('-createdAt').limit(100).populate('owner', 'name avatarColor'),
       Message.find({ [kind]: id, ...(['lead', 'deal'].includes(kind) ? {} : req.companyFilter) }).sort('-scheduledAt').limit(100).populate('automation', 'name').populate('campaign', 'name'),

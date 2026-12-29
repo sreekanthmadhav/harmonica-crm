@@ -31,6 +31,10 @@ const leadSchema = new mongoose.Schema(
     consent: { type: consentSchema, default: () => ({}) },
     campaign: { type: ObjectId, ref: 'Campaign' },
     owner: ownerField,
+    // Everyone else working this customer (technical team, managers, CTO, CEO). They can open it and log calls on it.
+    team: [{ type: ObjectId, ref: 'User', index: true }],
+    // Who makes the next call when it is not the owner (handed over from Log call).
+    nextStepBy: { type: ObjectId, ref: 'User' },
     createdBy: { type: ObjectId, ref: 'User' },
     nextFollowUpAt: Date,
     // Set automatically when the lead matches an existing customer or another open lead

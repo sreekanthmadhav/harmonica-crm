@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Lead, Account, Activity, Message } from '../models/index.js';
 import { ensureAccountAndContact, startDeal, syncNextStepTask } from '../services/salesFlow.js';
-import { authorize, scopeFilter } from '../middleware/auth.js';
+import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
@@ -20,7 +20,7 @@ router.post(
   '/:id/convert',
   authorize('leads', 'convert'),
   asyncHandler(async (req, res) => {
-    const lead = await Lead.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    const lead = await Lead.findOne({ _id: req.params.id, ...(await recordScope(req.user)), ...req.companyFilter });
     if (!lead) throw notFound('Lead');
     if (lead.status === 'converted') throw badRequest('A deal has already been started for this lead');
     const { createDeal = true, dealName, accountId } = req.body || {};
@@ -114,7 +114,7 @@ makeCrudRouter({
   resource: 'leads',
   kind: 'lead',
   router,
-  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }, { path: 'account', select: 'name type tier' }, { path: 'contact', select: 'firstName lastName email phone whatsapp' }],
+  populate: [{ path: 'owner', select: 'name avatarColor' }, { path: 'nextStepBy', select: 'name avatarColor title role' }, { path: 'team', select: 'name avatarColor title role' }, { path: 'campaign', select: 'name' }, { path: 'existingAccount', select: 'name tier lifetimeValue' }, { path: 'duplicateOf', select: 'firstName lastName status' }, { path: 'account', select: 'name type tier' }, { path: 'contact', select: 'firstName lastName email phone whatsapp' }],
   searchFields: ['firstName', 'lastName', 'company', 'email', 'phone', 'city'],
   filterFields: ['status', 'source', 'industry', 'owner', 'campaign', 'tags', 'persona', 'returning', 'details.track'],
 });

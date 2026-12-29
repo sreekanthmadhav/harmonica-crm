@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Message, Lead, Contact, Deal, Attachment } from '../models/index.js';
 import { MAX_ATTACHMENT_BYTES } from '../models/Attachment.js';
-import { authorize, scopeFilter } from '../middleware/auth.js';
+import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { processDueMessages } from '../automation/worker.js';
@@ -57,18 +57,19 @@ router.get(
   authorize('messages', 'read'),
   asyncHandler(async (req, res) => {
     const scope = await scopeFilter(req.user);
+    const shared = await recordScope(req.user);
     const or = [];
     const contacts = new Set();
     let to = {};
     if (req.query.deal) {
-      const deal = await Deal.findOne({ _id: req.query.deal, ...scope, ...req.companyFilter }).populate('contact');
+      const deal = await Deal.findOne({ _id: req.query.deal, ...shared, ...req.companyFilter }).populate('contact');
       if (!deal) throw notFound('Deal');
       or.push({ deal: deal._id });
       if (deal.lead) or.push({ lead: deal.lead });
       if (deal.contact) { contacts.add(String(deal.contact._id)); to = deal.contact; }
     }
     if (req.query.lead) {
-      const lead = await Lead.findOne({ _id: req.query.lead, ...scope, ...req.companyFilter });
+      const lead = await Lead.findOne({ _id: req.query.lead, ...shared, ...req.companyFilter });
       if (!lead) throw notFound('Lead');
       or.push({ lead: lead._id });
       if (lead.convertedDeal) or.push({ deal: lead.convertedDeal });

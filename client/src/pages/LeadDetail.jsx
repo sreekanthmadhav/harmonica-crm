@@ -16,7 +16,8 @@ import { Avatar, Badge, InfoRow, Modal, PageHeader, PageLoader, Section, StatusB
 import Timeline from '../components/Timeline.jsx';
 import { leadFields } from '../lib/schemas.js';
 import { LEAD_STATUS_STYLE, LEAD_STATUS_LABEL } from '../lib/constants.js';
-import { inr, date, titleCase, num, personName } from '../lib/format.js';
+import { inr, date, titleCase, num, personName, dateTime } from '../lib/format.js';
+import TeamOnRecord from '../components/TeamOnRecord.jsx';
 import { ScoreBar } from './Leads.jsx';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 
@@ -141,7 +142,8 @@ export default function LeadDetail() {
             {firmCo?.key === 'harmonica' && <InfoRow label="Connected load">{lead.connectedLoadKw ? `${num(lead.connectedLoadKw)} kW` : null}</InfoRow>}
             {firmCo?.key === 'harmonica' && <InfoRow label="Est. devices">{lead.estimatedDevices}</InfoRow>}
             <InfoRow label="Est. value">{lead.estimatedValue ? inr(lead.estimatedValue) : null}</InfoRow>
-            <InfoRow label="Next follow-up">{lead.nextFollowUpAt ? date(lead.nextFollowUpAt) : null}</InfoRow>
+            <InfoRow label="Next follow-up">{lead.nextFollowUpAt ? <span>{dateTime(lead.nextFollowUpAt)}{lead.nextStepBy && <span className="text-indigo-700"> · {lead.nextStepBy.name} calls</span>}</span> : null}</InfoRow>
+            {lead.team?.length > 0 && <InfoRow label="Also working on it"><TeamOnRecord record={lead} plain /></InfoRow>}
             <InfoRow label="Owner">{lead.owner && <span className="inline-flex items-center gap-2"><Avatar user={lead.owner} size={20} />{lead.owner.name}</span>}</InfoRow>
             {lead.useCases?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-3">{lead.useCases.map((u) => <Badge key={u}>{u}</Badge>)}</div>}
             {lead.tags?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-2">{lead.tags.map((u) => <Badge key={u} className="bg-brand-50 text-brand-700 border-brand-100">#{u}</Badge>)}</div>}

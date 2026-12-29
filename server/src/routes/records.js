@@ -43,6 +43,7 @@ export const activities = makeCrudRouter({
   defaultSort: 'done dueAt -createdAt',
   populate: [
     ownerPop,
+    { path: 'requestedBy', select: 'name avatarColor title role' },
     { path: 'lead', select: 'firstName lastName company' },
     { path: 'deal', select: 'name' },
     { path: 'account', select: 'name' },
@@ -58,6 +59,8 @@ export const activities = makeCrudRouter({
     const offset = Number(req.query.tzOffset ?? -330) * 60_000;
     const local = new Date(now.getTime() - offset);
     const endOfToday = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59, 999) + offset);
+    // Calls I handed to someone else and that are still waiting.
+    if (req.query.asked === 'me') Object.assign(f, { requestedBy: req.user._id, handoff: true, done: false, owner: { $ne: req.user._id } });
     if (req.query.due === 'overdue') Object.assign(f, { done: false, dueAt: { $lt: now } });
     if (req.query.due === 'today') Object.assign(f, { done: false, dueAt: { $gte: now, $lte: endOfToday } });
     if (req.query.due === 'upcoming') Object.assign(f, { done: false, $or: [{ dueAt: { $gt: endOfToday } }, { dueAt: null }] });

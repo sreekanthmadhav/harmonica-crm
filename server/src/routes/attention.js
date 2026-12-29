@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { Lead, Deal, Account, Activity, Subscription } from '../models/index.js';
+import { Lead, Deal, Account, Activity, Subscription, User } from '../models/index.js';
+import { HANDOFF_RULES } from '../config/handoffs.js';
+import { maybeRunEscalations } from '../services/handoffs.js';
 import { scopeFilter } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { can, ROLES } from '../config/roles.js';
@@ -39,6 +41,29 @@ export async function buildRadar(req) {
   const pop = [{ path: 'owner', select: 'name' }, { path: 'firm', select: 'name shortName brandColor' }];
   const sections = [];
   const add = (key, title, hint, severity, items) => sections.push({ key, title, hint, severity, count: items.length, items: items.slice(0, LIMIT) });
+
+  // Calls handed up the team (to a manager, the technical team, the CTO or CEO) that have not been made.
+  // Shown to the person who must call, the person who asked, and the managers above them.
+  {
+    const mine = scope.owner ? (scope.owner.$in || [scope.owner]) : null;
+    const hf = { ...cf, role: 'next_step', done: false, handoff: true, dueAt: { $lt: new Date(now) } };
+    if (mine) hf.$or = [{ owner: { $in: mine } }, { requestedBy: { $in: mine } }];
+    const late = await Activity.find(hf).populate([{ path: 'owner', select: 'name avatarColor' }, { path: 'requestedBy', select: 'name' }, { path: 'firm', select: 'name shortName brandColor' }]).sort('dueAt').lean();
+    add('handoffs_late', 'Handed-over calls not made', `Someone was asked to call and has not logged it. Managers are alerted after ${HANDOFF_RULES.escalateAfterHours} hours.`, 'critical', late.map((t) => ({
+      kind: t.deal ? 'deal' : 'lead', id: t.deal || t.lead, title: t.subject, subtitle: `${t.owner?.name || 'Someone'} to call${t.requestedBy ? `, asked by ${t.requestedBy.name}` : ''}`, firm: t.firm, owner: t.owner, at: t.dueAt,
+      why: `${waited(now - new Date(t.dueAt))} late`,
+    })));
+  }
+  // Managers: people with calls waiting who have not opened the CRM for a few days.
+  if (ROLES[role]?.scope !== 'own') {
+    const quiet = new Date(now - HANDOFF_RULES.inactiveDays * DAY);
+    const people = await User.find({ active: true, ...(scope.owner ? { _id: { $in: scope.owner.$in || [scope.owner] } } : {}), $and: [{ $or: [{ lastSeenAt: { $lt: quiet } }, { lastSeenAt: null }] }] }).select('name avatarColor lastSeenAt lastLoginAt').lean();
+    const waiting = new Map((await Activity.aggregate([{ $match: { owner: { $in: people.map((p) => p._id) }, done: false, role: 'next_step' } }, { $group: { _id: '$owner', n: { $sum: 1 } } }])).map((r) => [String(r._id), r.n]));
+    const idle = people.filter((p) => waiting.get(String(p._id)));
+    add('inactive_people', 'Team members not using the CRM', `Calls are waiting for them and they have not opened the CRM in ${HANDOFF_RULES.inactiveDays} days.`, 'serious', idle.map((p) => ({
+      kind: 'person', id: p._id, title: p.name, subtitle: `${waiting.get(String(p._id))} calls waiting`, owner: p, at: p.lastSeenAt || p.lastLoginAt, why: p.lastSeenAt || p.lastLoginAt ? 'Last seen' : 'Never signed in',
+    })));
+  }
 
   if (can(role, 'leads', 'read')) {
     const base = { ...cf, ...scope, status: OPEN_LEAD };
@@ -107,6 +132,9 @@ export async function buildRadar(req) {
   return { total, rules: RULES, careRules: CARE_RULES, sections };
 }
 
-router.get('/', asyncHandler(async (req, res) => res.json(await buildRadar(req))));
+router.get('/', asyncHandler(async (req, res) => {
+  await maybeRunEscalations();
+  res.json(await buildRadar(req));
+}));
 
 export default router;

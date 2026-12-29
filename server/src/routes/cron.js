@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { processDueMessages, checkRenewals } from '../automation/worker.js';
 import { refreshAllAccounts } from '../services/customers.js';
+import { runEscalations } from '../services/handoffs.js';
 
 /**
  * The always-on worker's jobs, for hosting without a long-running process (Vercel).
@@ -17,8 +18,9 @@ router.get('/tick', async (req, res, next) => {
   try {
     const sent = await processDueMessages(200);
     const renewals = await checkRenewals();
+    const alerts = await runEscalations();
     const accounts = req.query.tiers === 'false' ? 0 : await refreshAllAccounts();
-    res.json({ ok: true, sent, renewals, accounts: typeof accounts === 'number' ? accounts : undefined, at: new Date() });
+    res.json({ ok: true, sent, renewals, alerts, accounts: typeof accounts === 'number' ? accounts : undefined, at: new Date() });
   } catch (err) {
     next(err);
   }
