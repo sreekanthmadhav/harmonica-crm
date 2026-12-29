@@ -642,3 +642,77 @@ test('my day: overdue, today and upcoming never overlap', async () => {
   assert.ok(!o.includes('TZ later') && !t.includes('TZ later') && u.includes('TZ later'));
   assert.ok(!o.includes('TZ soon'));
 });
+
+test('hand a call up the team: it lands in their day, and missed calls are escalated', async () => {
+  const { Activity, Notification, User } = await import('../src/models/index.js');
+  const { runEscalations } = await import('../src/services/handoffs.js');
+  for (const [role, email] of [['tech', 'tech@harmonica.local'], ['cto', 'cto@harmonica.local']]) {
+    tokens[role] = (await call(null, 'POST', '/auth/login', { email, password: 'Harmonica@123' })).body.token;
+  }
+  const tech = await User.findOne({ email: 'tech@harmonica.local' }).lean();
+  const cto = await User.findOne({ email: 'cto@harmonica.local' }).lean();
+  const bdm = await User.findOne({ email: 'bdm@harmonica.local' }).lean();
+  const director = await User.findOne({ email: 'director@harmonica.local' }).lean();
+
+  // Who sales can hand a call to: their own managers come first.
+  const people = (await call('sales', 'GET', '/team/people')).body.data;
+  assert.equal(people[0].relation, 'me');
+  assert.equal(people[1].name, 'Rahul Nair');
+  assert.equal(people[1].relation, 'manager');
+  assert.ok(people.some((p) => p._id === String(tech._id) && p.relation === 'technical'));
+
+  // Sales spoke first; the customer asked for a technical call back.
+  const lead = (await call('bdm', 'POST', '/leads', { firstName: 'Kiran', company: 'Handoff Polymers', phone: '+91 90000 22222', source: 'cold_call' })).body;
+  const before = await call('tech', 'GET', `/leads/${lead._id}`);
+  assert.equal(before.status, 404, 'the engineer cannot see a lead they are not on');
+  const when = new Date(Date.now() + 86_400_000).toISOString();
+  const r = await call('bdm', 'POST', '/calls', { lead: lead._id, outcome: 'connected', notes: 'Wants a technical call on VFD failures', nextStep: 'Technical call on VFD failures', nextStepAt: when, nextStepBy: String(tech._id), handoffNote: 'Six VFDs trip weekly' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const task = await Activity.findOne({ lead: lead._id, role: 'next_step', done: false }).lean();
+  assert.equal(String(task.owner), String(tech._id));
+  assert.equal(task.handoff, true);
+  assert.equal(String(task.requestedBy), String(bdm._id));
+  assert.equal(task.notes, 'Six VFDs trip weekly');
+  assert.equal(await Notification.countDocuments({ user: tech._id, kind: 'handoff' }), 1);
+  // The engineer can now open the lead, sees the call in Upcoming, and the BDM sees it under "asked of others".
+  assert.equal((await call('tech', 'GET', `/leads/${lead._id}`)).status, 200);
+  const up = (await call('tech', 'GET', '/activities?due=upcoming&limit=200')).body.data;
+  assert.ok(up.some((a) => a._id === String(task._id) && a.requestedBy?.name === 'Rahul Nair'));
+  const asked = (await call('bdm', 'GET', '/activities?asked=me')).body.data;
+  assert.deepEqual(asked.map((a) => a._id), [String(task._id)]);
+  // Editing the lead without saying who calls keeps the call with the engineer.
+  await call('bdm', 'PATCH', `/leads/${lead._id}`, { nextFollowUpAt: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+  assert.equal(String((await Activity.findById(task._id).lean()).owner), String(tech._id));
+
+  // Not made: 3 hours late tells the engineer and the BDM; 30 hours late tells their managers (CTO, director).
+  await Activity.updateOne({ _id: task._id }, { dueAt: new Date(Date.now() - 3 * 3_600_000) });
+  assert.equal((await runEscalations()).reminded, 1);
+  assert.equal((await runEscalations()).reminded, 0, 'never twice');
+  assert.equal(await Notification.countDocuments({ user: bdm._id, kind: 'handoff_late' }), 1);
+  const radar = (await call('bdm', 'GET', '/attention')).body.sections.find((s) => s.key === 'handoffs_late');
+  assert.equal(radar.count, 1);
+  await Activity.updateOne({ _id: task._id }, { dueAt: new Date(Date.now() - 30 * 3_600_000) });
+  assert.equal((await runEscalations()).escalated, 1);
+  assert.equal(await Notification.countDocuments({ user: cto._id, kind: 'escalation' }), 1);
+  assert.equal(await Notification.countDocuments({ user: director._id, kind: 'escalation' }), 1);
+  const bell = (await call('cto', 'GET', '/notifications')).body;
+  assert.ok(bell.unread >= 1 && /at risk/.test(bell.data[0].title));
+  await call('cto', 'POST', '/notifications/read-all');
+  assert.equal((await call('cto', 'GET', '/notifications')).body.unread, 0);
+
+  // The engineer makes the call: the handed-over step closes, the BDM is told, and the next step goes back to the owner.
+  const made = await call('tech', 'POST', '/calls', { lead: lead._id, outcome: 'connected', notes: 'Explained VFD monitoring; wants a site survey', nextStep: 'Book site survey', nextStepAt: when });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal((await Activity.findById(task._id).lean()).done, true);
+  assert.equal(await Notification.countDocuments({ user: bdm._id, kind: 'handoff_done' }), 1);
+  const next = await Activity.findOne({ lead: lead._id, role: 'next_step', done: false }).lean();
+  assert.equal(String(next.owner), String(bdm._id));
+  assert.equal(next.handoff, false);
+
+  // Team check for the director shows the engineer, with when they last used the CRM.
+  const team = (await call('director', 'GET', '/team')).body.data;
+  const row = team.find((t) => t.name === 'Priya Raman');
+  assert.ok(row && row.lastSeenAt && row.roleLabel === 'Technical team');
+  // A sales executive's team check only shows themselves.
+  assert.deepEqual((await call('sales', 'GET', '/team')).body.data.map((t) => t.name), ['Vivek Krishnan']);
+});

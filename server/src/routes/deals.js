@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Deal, Activity, Lead } from '../models/index.js';
 import { moveDealStage, setCheck, syncNextStepTask, onWon } from '../services/salesFlow.js';
-import { authorize, scopeFilter } from '../middleware/auth.js';
+import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { Company } from '../models/index.js';
 import { stagesOf } from '../models/Company.js';
@@ -12,6 +12,8 @@ import { notFound, badRequest } from '../utils/httpError.js';
 const router = Router();
 const populate = [
   { path: 'owner', select: 'name avatarColor' },
+  { path: 'nextStepBy', select: 'name avatarColor title role' },
+  { path: 'team', select: 'name avatarColor title role' },
   { path: 'account', select: 'name industry type' },
   { path: 'contact', select: 'firstName lastName email phone whatsapp' },
   { path: 'firm', select: 'name shortName brandColor pipeline useCases key terms delivery' },
@@ -23,7 +25,7 @@ router.get(
   authorize('deals', 'read'),
   asyncHandler(async (req, res) => {
     if (!req.company) return res.json({ needsCompany: true, columns: [] });
-    const filter = { ...(await scopeFilter(req.user)), ...req.companyFilter };
+    const filter = { ...(await recordScope(req.user)), ...req.companyFilter };
     if (req.query.owner) filter.owner = req.query.owner === 'me' ? req.user._id : req.query.owner;
     const since = new Date(Date.now() - 90 * 86_400_000);
     filter.$or = [{ stage: { $nin: ['won', 'lost'] } }, { stageChangedAt: { $gte: since } }];
@@ -39,7 +41,7 @@ router.get(
       };
     });
     // Open leads not yet on the pipeline, so every enquiry that arrived is in sight.
-    const leadFilter = { ...(await scopeFilter(req.user)), ...req.companyFilter, status: { $in: ['new', 'contacted', 'qualified'] } };
+    const leadFilter = { ...(await recordScope(req.user)), ...req.companyFilter, status: { $in: ['new', 'contacted', 'qualified'] } };
     if (req.query.owner) leadFilter.owner = filter.owner;
     const leads = await Lead.find(leadFilter).sort('-createdAt').limit(100).select('firstName lastName company status source useCases estimatedDevices estimatedValue nextFollowUpAt owner returning createdAt').populate({ path: 'owner', select: 'name avatarColor' });
     res.json({ columns, leads });
@@ -51,7 +53,7 @@ router.patch(
   authorize('deals', 'update'),
   asyncHandler(async (req, res) => {
     const { stage, lostReason } = z.object({ stage: z.string().min(1), lostReason: z.string().optional() }).parse(req.body);
-    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await recordScope(req.user)), ...req.companyFilter });
     if (!deal) throw notFound('Deal');
     await moveDealStage(deal, stage, { lostReason, user: req.user });
     res.json(await deal.populate(populate));
@@ -64,7 +66,7 @@ router.patch(
   authorize('deals', 'update'),
   asyncHandler(async (req, res) => {
     const { stage, item, done } = z.object({ stage: z.string().min(1), item: z.string().min(1), done: z.boolean() }).parse(req.body);
-    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await recordScope(req.user)), ...req.companyFilter });
     if (!deal) throw notFound('Deal');
     await setCheck(deal, stage, item, done, req.user);
     res.json(await deal.populate(populate));
@@ -77,7 +79,7 @@ router.patch(
   authorize('deals', 'update'),
   asyncHandler(async (req, res) => {
     const { stage } = z.object({ stage: z.string().min(1) }).parse(req.body);
-    const deal = await Deal.findOne({ _id: req.params.id, ...(await scopeFilter(req.user)), ...req.companyFilter });
+    const deal = await Deal.findOne({ _id: req.params.id, ...(await recordScope(req.user)), ...req.companyFilter });
     if (!deal) throw notFound('Deal');
     if (deal.stage !== 'won') throw badRequest('The after-sale track starts when the deal is won');
     const company = await Company.findById(deal.firm).lean();

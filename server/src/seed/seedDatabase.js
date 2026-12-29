@@ -12,7 +12,7 @@ export async function seedDatabase({ force = false } = {}) {
 
   const CO = await createCompanies({ Company, Product }, { demoPrices: true, skipProductsFor: ['harmonica'] });
   const H = CO.harmonica._id;
-  const COMPANY_ACCESS = { bdm: ['harmonica', 'kabani'], bdm2: ['harmonica', 'oneiq', 'eventribe'], sales1: ['harmonica'], sales2: ['harmonica'], sales3: ['harmonica', 'oneiq'] };
+  const COMPANY_ACCESS = { bdm: ['harmonica', 'kabani'], bdm2: ['harmonica', 'oneiq', 'eventribe'], sales1: ['harmonica'], sales2: ['harmonica'], sales3: ['harmonica', 'oneiq'], cto: ['harmonica'], tech1: ['harmonica'] };
 
   // Users (managers first so reports can point at them)
   const U = {};

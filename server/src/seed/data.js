@@ -8,11 +8,13 @@ export const DEMO_PASSWORD = 'Harmonica@123';
 export const users = [
   { key: 'director', name: 'Asha Menon', email: 'director@harmonica.local', role: 'director', title: 'Director', avatarColor: '#111111' },
   { key: 'admin', name: 'System Admin', email: 'admin@harmonica.local', role: 'admin', title: 'CRM Administrator', avatarColor: '#4b5563' },
-  { key: 'bdm', name: 'Rahul Nair', email: 'bdm@harmonica.local', role: 'bdm', title: 'BDM, Industrial', territory: 'Kerala & Tamil Nadu', avatarColor: '#CC0000', targets: { monthlyRevenue: 1500000, monthlyDeals: 4 } },
-  { key: 'bdm2', name: 'Farah Siddiqui', email: 'bdm2@harmonica.local', role: 'bdm', title: 'BDM, Utilities & Institutions', territory: 'Karnataka', avatarColor: '#b45309', targets: { monthlyRevenue: 1200000, monthlyDeals: 3 } },
+  { key: 'bdm', name: 'Rahul Nair', email: 'bdm@harmonica.local', role: 'bdm', title: 'BDM, Industrial', manager: 'director', territory: 'Kerala & Tamil Nadu', avatarColor: '#CC0000', targets: { monthlyRevenue: 1500000, monthlyDeals: 4 } },
+  { key: 'bdm2', name: 'Farah Siddiqui', email: 'bdm2@harmonica.local', role: 'bdm', title: 'BDM, Utilities & Institutions', manager: 'director', territory: 'Karnataka', avatarColor: '#b45309', targets: { monthlyRevenue: 1200000, monthlyDeals: 3 } },
   { key: 'sales1', name: 'Vivek Krishnan', email: 'sales@harmonica.local', role: 'sales', title: 'Sales Executive', manager: 'bdm', territory: 'Kochi', avatarColor: '#2563eb', targets: { monthlyRevenue: 600000, monthlyDeals: 3 } },
   { key: 'sales2', name: 'Meera Pillai', email: 'sales2@harmonica.local', role: 'sales', title: 'Sales Executive', manager: 'bdm', territory: 'Kozhikode', avatarColor: '#059669', targets: { monthlyRevenue: 600000, monthlyDeals: 3 } },
   { key: 'sales3', name: 'Arjun Rao', email: 'sales3@harmonica.local', role: 'sales', title: 'Sales Executive', manager: 'bdm2', territory: 'Bengaluru', avatarColor: '#7c3aed', targets: { monthlyRevenue: 500000, monthlyDeals: 2 } },
+  { key: 'cto', name: 'Dr. Anil Varghese', email: 'cto@harmonica.local', role: 'technical', title: 'CTO', manager: 'director', avatarColor: '#4338ca' },
+  { key: 'tech1', name: 'Priya Raman', email: 'tech@harmonica.local', role: 'technical', title: 'Application Engineer', manager: 'cto', territory: 'Kerala & Tamil Nadu', avatarColor: '#0f766e' },
   { key: 'marketing', name: 'Neha Thomas', email: 'marketing@harmonica.local', role: 'marketing', title: 'Marketing Lead', avatarColor: '#db2777' },
   { key: 'support', name: 'Joseph Mathew', email: 'support@harmonica.local', role: 'support', title: 'Customer Success', avatarColor: '#0891b2' },
 ];

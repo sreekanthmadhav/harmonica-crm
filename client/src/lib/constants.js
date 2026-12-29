@@ -33,6 +33,7 @@ export const ROLE_STYLE = {
   director: 'bg-ink text-white border-ink',
   admin: 'bg-neutral-700 text-white border-neutral-700',
   bdm: 'bg-brand-50 text-brand-700 border-brand-100',
+  technical: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   sales: 'bg-blue-50 text-blue-700 border-blue-200',
   marketing: 'bg-pink-50 text-pink-700 border-pink-200',
   support: 'bg-cyan-50 text-cyan-700 border-cyan-200',

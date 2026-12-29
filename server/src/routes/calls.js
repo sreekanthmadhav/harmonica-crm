@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Lead, Deal, Activity } from '../models/index.js';
-import { authorize, scopeFilter } from '../middleware/auth.js';
+import { Lead, Deal, Activity, User } from '../models/index.js';
+import { GROUP_ROLES } from '../config/roles.js';
+import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { can } from '../config/roles.js';
@@ -25,6 +26,10 @@ const schema = z.object({
   notes: z.string().max(5000).optional(),
   nextStep: z.string().max(200).optional(),
   nextStepAt: z.coerce.date().optional().nullable(),
+  // Who makes the next call, when it is handed to someone else (manager, technical team, CTO, CEO).
+  nextStepBy: z.string().optional().nullable(),
+  // What they need to know before calling.
+  handoffNote: z.string().max(1000).optional(),
   leadStatus: z.enum(LEAD_STATUSES.filter((s) => s !== 'converted')).optional(),
   stage: z.string().optional(),
   lostReason: z.string().optional(),
@@ -40,9 +45,17 @@ router.post(
   asyncHandler(async (req, res) => {
     const input = schema.parse(req.body);
     if (!input.lead === !input.deal) throw badRequest('Log the call on one lead or one deal');
-    const scope = { ...(await scopeFilter(req.user)), ...req.companyFilter };
+    const scope = { ...(await recordScope(req.user)), ...req.companyFilter };
     const user = req.user;
     const outcomeText = input.type === 'call' ? OUTCOME_LABEL[input.outcome] : TYPE_LABEL[input.type];
+    const assigneeFor = async (record) => {
+      if (!input.nextStepBy) return null;
+      const u = await User.findOne({ _id: input.nextStepBy, active: true });
+      if (!u) throw badRequest('Pick someone who is active in the CRM');
+      const firm = String(record.firm);
+      if (!GROUP_ROLES.includes(u.role) && u.companies?.length && !u.companies.map(String).includes(firm)) throw badRequest(`${u.name} does not work for this company in the CRM`);
+      return u;
+    };
 
     if (input.lead) {
       const lead = await Lead.findOne({ _id: input.lead, ...scope });
@@ -57,9 +70,11 @@ router.post(
       if (!status && lead.status === 'new' && input.outcome === 'connected') status = 'contacted';
       if (status && status !== lead.status && can(user.role, 'leads', 'update')) lead.status = status;
       if (input.nextStepAt !== undefined) lead.nextFollowUpAt = input.nextStepAt || undefined;
-      await lead.save();
       const closed = ['unqualified', 'converted'].includes(lead.status);
-      await syncNextStepTask({ lead, dueAt: closed ? null : lead.nextFollowUpAt, subject: input.nextStep || `Follow up ${lead.firstName}${lead.company ? ` (${lead.company})` : ''}`, user });
+      const assignee = closed ? null : await assigneeFor(lead);
+      lead.nextStepBy = assignee && String(assignee._id) !== String(lead.owner) ? assignee._id : undefined;
+      await lead.save();
+      await syncNextStepTask({ lead, dueAt: closed ? null : lead.nextFollowUpAt, subject: input.nextStep || `Follow up ${lead.firstName}${lead.company ? ` (${lead.company})` : ''}`, user, assignee, note: input.handoffNote, call });
       if (before.status !== lead.status) emit('lead.status_changed', { kind: 'lead', record: lead, before, user });
       return res.status(201).json({ call, lead });
     }
@@ -78,8 +93,10 @@ router.post(
       if (input.nextStep !== undefined) deal.nextStep = input.nextStep;
       if (input.nextStepAt !== undefined) deal.nextStepAt = input.nextStepAt || undefined;
       if (!open) deal.nextStepAt = undefined;
+      const assignee = open ? await assigneeFor(deal) : null;
+      deal.nextStepBy = assignee && String(assignee._id) !== String(deal.owner) ? assignee._id : undefined;
       await deal.save();
-      await syncNextStepTask({ deal, dueAt: open ? deal.nextStepAt : null, subject: `${deal.nextStep || 'Next step'}: ${deal.name}`, user });
+      await syncNextStepTask({ deal, dueAt: open ? deal.nextStepAt : null, subject: `${deal.nextStep || 'Next step'}: ${deal.name}`, user, assignee, note: input.handoffNote, call });
     }
     res.status(201).json({ call, deal });
   }),

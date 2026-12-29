@@ -21,6 +21,8 @@ const userSchema = new mongoose.Schema(
       monthlyDeals: { type: Number, default: 0 },
     },
     lastLoginAt: Date,
+    // Last time the person used the CRM (updated at most every few minutes), for the Team check page.
+    lastSeenAt: Date,
   },
   { timestamps: true },
 );

@@ -20,6 +20,7 @@ import CompanyDetails from '../components/CompanyDetails.jsx';
 import { PackageCheck } from 'lucide-react';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase, personName, dateTime } from '../lib/format.js';
+import TeamOnRecord from '../components/TeamOnRecord.jsx';
 
 const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
 
@@ -217,6 +218,8 @@ export default function DealDetail() {
           <CalendarClock size={16} className={nextStepLate(deal) ? 'text-red-600' : 'text-blue-600'} />
           <span className="font-medium">Next step:</span>
           {deal.nextStepAt ? <span>{deal.nextStep || 'Follow up'} · {dateTime(deal.nextStepAt)}{nextStepLate(deal) && <b className="text-red-700"> (overdue)</b>}</span> : <span className="text-red-700">none set. Log a call and pick a date.</span>}
+          {deal.nextStepAt && <span className="inline-flex items-center gap-1.5 text-neutral-600">· by <Avatar user={deal.nextStepBy || deal.owner} size={18} />{(deal.nextStepBy || deal.owner)?.name}{deal.nextStepBy && <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200">handed over</Badge>}</span>}
+          <TeamOnRecord record={deal} />
         </div>
       )}
       {deal.stage === 'won' && <DeliveryTrack deal={deal} canEdit={canEdit} onSaved={reload} />}

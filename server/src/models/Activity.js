@@ -23,6 +23,13 @@ const activitySchema = new mongoose.Schema(
     role: { type: String, index: true },
     owner: ownerField,
     createdBy: { type: ObjectId, ref: 'User' },
+    // Hand-over: someone asked the owner of this task to make the call (e.g. sales asks the technical team or the CTO).
+    requestedBy: { type: ObjectId, ref: 'User', index: true },
+    handoff: { type: Boolean, default: false, index: true },
+    // Missed-call alerts (services/handoffs.js): 0 none sent, 1 the caller and the asker told, 2 managers told.
+    escalate: { type: Boolean, default: false },
+    escalationLevel: { type: Number, default: 0 },
+    escalatedAt: Date,
   },
   baseOptions,
 );

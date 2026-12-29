@@ -27,6 +27,7 @@ import scriptRoutes from './routes/scripts.js';
 import sampleRoutes from './routes/sample.js';
 import importRoutes from './routes/import.js';
 import cronRoutes from './routes/cron.js';
+import teamRoutes from './routes/team.js';
 import { publicSchedule, installSchedule } from './routes/installSchedule.js';
 
 export function createApp() {
@@ -66,6 +67,7 @@ export function createApp() {
   api.use('/sample-data', sampleRoutes);
   api.use('/import', importRoutes);
   api.use('/install-schedule', installSchedule);
+  api.use('/', teamRoutes);
   api.use('/', miscRoutes);
   app.use('/api', api);
   app.use('/api', notFoundHandler);

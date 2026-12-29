@@ -79,6 +79,33 @@ Every open lead and deal keeps **exactly one open next-step task** (`Activity.ro
 it; Not a fit, Won and Lost close it. **My day** (`/activities`) has five tabs that never overlap: Overdue, Today,
 Upcoming, Done, and **Needs attention** (the old Follow-up radar, now including deals with no or overdue next step).
 
+## Handing a call up the team, and making sure it happens
+
+A customer often needs more than one person: the cold caller speaks first, then a BDM, an application engineer,
+the CTO or, for a big customer, the CEO. In **Log call**, under the next step, **Who makes this call** picks that
+person (the list shows the caller's own managers first, then the technical team, then everyone else), with a short
+brief for them.
+
+- The next-step task is then owned by that person (`Activity.handoff`, `requestedBy`), and they are added to the
+  lead's or deal's `team`, so they can open it and log the call even if it is not theirs (`recordScope` in
+  `middleware/auth.js`).
+- They get an alert in the **bell** (top right) and an email, and the call sits in their **My day** on that date.
+  **Week plan** groups the coming days under date headings; **Asked of others** shows the calls you handed over that
+  are still waiting.
+- When anyone logs a call on that record, the handed-over step closes and the person who asked is told what happened.
+  The next step then goes back to the owner unless another person is picked.
+- If it is not made (`services/handoffs.js`, hours in `config/handoffs.js`): after **2 hours** the caller and the
+  person who asked are alerted; after **24 hours** their managers (`User.manager`, the "Reports to" field) are told
+  the customer may be lost. Needs attention shows **Handed-over calls not made** at the top. Every next step set from
+  now on is watched the same way, so a sales executive's missed call also reaches their manager after a day.
+- **Team check** (managers, `/team-check`) lists everyone below you in the reporting line: calls waiting, late,
+  handed to them, asked of others, calls in the last 7 days, and **when they last used the CRM** (`User.lastSeenAt`).
+  People with calls waiting who have not opened the CRM in 3 days are flagged, also in Needs attention.
+- A new role, **Technical team** (`technical`), is for application engineers and the CTO. Set **Reports to** for every
+  person in Team & roles, or the manager alerts have no one to reach.
+- The alerts run from the always-on worker, from `/api/cron/tick`, and at most every 10 minutes from normal use of
+  the CRM (Vercel's free plan runs cron only once a day).
+
 ## Conversation: every email and WhatsApp in one thread
 
 The **Email / WhatsApp** tab on a lead or deal (`GET /api/messages/conversation`) shows every message with the
