@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Account, Contact, Lead, User, Company } from '../models/index.js';
 import { authorize, scopeFilter } from '../middleware/auth.js';
-import { ROLES } from '../config/roles.js';
+import { scopeOf } from '../config/roles.js';
 import { LEAD_SOURCES } from '../config/pipeline.js';
 import { SOURCE_LABELS } from '../seed/setup.js';
 import { resolveCompanyForCreate } from '../middleware/company.js';
@@ -104,7 +104,7 @@ async function context(req, firmIds) {
 }
 
 function ownerFor(req, wanted) {
-  if (ROLES[req.user.role]?.scope === 'own') return req.user._id;
+  if (scopeOf(req.user) === 'own') return req.user._id;
   return wanted || req.user._id;
 }
 

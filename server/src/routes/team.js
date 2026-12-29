@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { User, Activity, Notification } from '../models/index.js';
-import { ROLES, GROUP_ROLES } from '../config/roles.js';
+import { ROLES, GROUP_ROLES, scopeOf } from '../config/roles.js';
 import { HANDOFF_RULES } from '../config/handoffs.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound } from '../utils/httpError.js';
@@ -86,7 +86,7 @@ async function below(userId) {
 router.get(
   '/team',
   asyncHandler(async (req, res) => {
-    const scope = ROLES[req.user.role]?.scope || 'own';
+    const scope = scopeOf(req.user) || 'own';
     const ids = scope === 'all' ? null : [req.user._id, ...(await below(req.user._id))];
     const users = await User.find({ active: true, ...(ids ? { _id: { $in: ids } } : {}) }).populate('manager', 'name').sort('name').lean();
     const uid = users.map((u) => u._id);

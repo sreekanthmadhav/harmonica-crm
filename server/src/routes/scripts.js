@@ -159,7 +159,7 @@ router.post(
     const s = new CallScript({ ...body, firm, major: 1, minor: 0, status: 'draft', createdBy: req.user._id });
     await s.save();
     if (req.body.publish) {
-      if (!can(req.user.role, 'scripts', 'publish')) throw forbidden('Only a manager can publish a script');
+      if (!can(req.user, 'scripts', 'publish')) throw forbidden('Only a manager can publish a script');
       await publish(s, req.user);
     }
     res.status(201).json(await s.populate(pop));
@@ -183,7 +183,7 @@ router.post(
     });
     await s.save();
     if (req.body.publish) {
-      if (!can(req.user.role, 'scripts', 'publish')) throw forbidden('Only a manager can publish a script');
+      if (!can(req.user, 'scripts', 'publish')) throw forbidden('Only a manager can publish a script');
       await publish(s, req.user);
     }
     res.status(201).json(await s.populate(pop));
@@ -233,7 +233,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     const s = await load(req, req.params.id);
     if (req.query.all === 'true') {
-      if (!can(req.user.role, 'scripts', 'delete')) throw forbidden();
+      if (!can(req.user, 'scripts', 'delete')) throw forbidden();
       const r = await CallScript.deleteMany({ family: s.family });
       return res.json({ deleted: r.deletedCount });
     }

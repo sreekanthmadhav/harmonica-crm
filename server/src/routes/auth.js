@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { User } from '../models/index.js';
 import { authenticate, signToken } from '../middleware/auth.js';
-import { PERMISSIONS, ROLES } from '../config/roles.js';
+import { ROLES, permissionsFor, scopeOf } from '../config/roles.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError, badRequest } from '../utils/httpError.js';
 
@@ -14,8 +14,9 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHe
 const sessionPayload = (user) => ({
   // companies the user can access are loaded by the client from /api/companies
   user,
-  role: ROLES[user.role],
-  permissions: PERMISSIONS[user.role],
+  // The role as it applies to this person: extra permissions can widen which records they see.
+  role: { ...ROLES[user.role], scope: scopeOf(user) },
+  permissions: permissionsFor(user),
 });
 
 router.post(

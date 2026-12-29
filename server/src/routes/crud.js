@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
-import { ROLES } from '../config/roles.js';
+import { scopeOf } from '../config/roles.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
@@ -20,7 +20,7 @@ export function cleanBody(body, extraProtected = []) {
 
 /** Sales ('own' scope) users can only own their own records. */
 export function enforceOwner(user, body, isCreate) {
-  const scope = ROLES[user.role]?.scope;
+  const scope = scopeOf(user);
   if (scope === 'own') {
     if (isCreate || 'owner' in body) body.owner = user._id;
   } else if (isCreate && !body.owner) {

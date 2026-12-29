@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
-import { can, ROLES } from '../config/roles.js';
+import { can, scopeOf } from '../config/roles.js';
 import { User } from '../models/index.js';
 import { HttpError, forbidden } from '../utils/httpError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -28,7 +28,7 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
 });
 
 export const authorize = (resource, action) => (req, _res, next) => {
-  if (!can(req.user.role, resource, action)) return next(forbidden());
+  if (!can(req.user, resource, action)) return next(forbidden());
   next();
 };
 
@@ -39,7 +39,7 @@ export const authorize = (resource, action) => (req, _res, next) => {
  * e.g. a call handed to the technical team or the CTO. Wrapped in $and so it never clashes with a search $or.
  */
 export async function scopeFilter(user, ownerKey = 'owner', { shared = false } = {}) {
-  const scope = ROLES[user.role]?.scope || 'own';
+  const scope = scopeOf(user) || 'own';
   if (scope === 'all') return {};
   const ids = scope === 'team' ? [user._id, ...(await User.find({ manager: user._id }).distinct('_id'))] : [user._id];
   const own = { [ownerKey]: ids.length > 1 ? { $in: ids } : user._id };

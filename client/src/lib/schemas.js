@@ -199,3 +199,23 @@ export const userFields = [
   { name: 'active', type: 'checkbox', checkboxLabel: 'Active (can sign in)', half: true },
   { name: 'password', label: 'Password', type: 'password', hint: 'Set for new users; leave empty to keep the current one' },
 ];
+
+const SCOPE_RANK = { own: 0, team: 1, all: 2 };
+/** True when the role already allows everything an extra permission would add. */
+export function roleHasGrant(meta, role, key) {
+  const g = meta?.grants?.[key];
+  const perms = meta?.permissions?.[role];
+  if (!g || !perms) return false;
+  if (g.scope) return SCOPE_RANK[meta.roles[role]?.scope] >= SCOPE_RANK[g.scope];
+  return Object.entries(g.permissions || {}).every(([res, acts]) => acts.every((a) => perms[res]?.includes(a)));
+}
+
+/** Extra permissions on top of the role: only an admin or director sees and sets these. */
+export const grantsField = {
+  name: 'grants',
+  label: 'Extra permissions on top of the role',
+  hint: 'For a small team where one person does several jobs. Untick them as the team grows. The person sees the change next time they open the CRM.',
+  type: 'checklist',
+  options: (m, _c, v) => Object.entries(m?.grants || {}).map(([k, g]) => ({ value: k, label: g.label, hint: g.hint, included: roleHasGrant(m, v?.role, k) })),
+  hidden: (v) => ['director', 'admin'].includes(v.role),
+};

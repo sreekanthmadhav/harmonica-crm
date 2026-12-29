@@ -7,7 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, badRequest } from '../utils/httpError.js';
 import { emit } from '../services/events.js';
 import { matchExistingCustomer, findDuplicateLead } from '../services/customers.js';
-import { ROLES } from '../config/roles.js';
+import { scopeOf } from '../config/roles.js';
 
 const router = Router();
 
@@ -70,7 +70,7 @@ export async function beforeCreate(body, req) {
     body.existingAccount = match.account._id;
     body.matchReason = match.reason;
     body.score = Math.max(body.score || 0, 60);
-    const ownScope = ROLES[req.user.role]?.scope === 'own';
+    const ownScope = scopeOf(req.user) === 'own';
     if (!ownScope && !req.body.owner && match.account.owner) body.owner = match.account.owner;
   }
   const dup = await findDuplicateLead(body);
