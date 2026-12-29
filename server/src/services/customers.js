@@ -12,22 +12,27 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Returns { account, reason } or null.
  */
 export async function matchExistingCustomer({ email, phone, whatsapp, company }) {
+  // Every lead now gets an account and contact when saved, so only accounts that have bought
+  // (or are partners) count as "returning". Prospects are linked without the returning flag.
+  const known = (acc) => acc && (acc.wonDeals > 0 || ['customer', 'partner', 'channel', 'churned'].includes(acc.type)) ? acc : null;
   const mail = String(email || '').toLowerCase().trim();
   if (mail) {
-    const contact = await Contact.findOne({ email: mail, account: { $ne: null } });
-    if (contact) return { account: await Account.findById(contact.account), reason: `Email matches contact ${contact.firstName} ${contact.lastName || ''}`.trim() };
-    const acc = await Account.findOne({ email: mail });
+    for (const contact of await Contact.find({ email: mail, account: { $ne: null } }).limit(5)) {
+      const acc = known(await Account.findById(contact.account));
+      if (acc) return { account: acc, reason: `Email matches contact ${contact.firstName} ${contact.lastName || ''}`.trim() };
+    }
+    const acc = known(await Account.findOne({ email: mail }));
     if (acc) return { account: acc, reason: 'Email matches the account' };
-    const converted = await Lead.findOne({ email: mail, convertedAccount: { $ne: null } });
-    if (converted) return { account: await Account.findById(converted.convertedAccount), reason: 'Email matches an earlier converted lead' };
   }
   for (const p of [phone, whatsapp].map(digits).filter((d) => d.length === 10)) {
     const rx = new RegExp(`${p}$`);
-    const contact = await Contact.findOne({ $or: [{ phone: rx }, { whatsapp: rx }], account: { $ne: null } });
-    if (contact) return { account: await Account.findById(contact.account), reason: `Phone matches contact ${contact.firstName}` };
+    for (const contact of await Contact.find({ $or: [{ phone: rx }, { whatsapp: rx }], account: { $ne: null } }).limit(5)) {
+      const acc = known(await Account.findById(contact.account));
+      if (acc) return { account: acc, reason: `Phone matches contact ${contact.firstName}` };
+    }
   }
   if (company && company.trim().length > 2) {
-    const acc = await Account.findOne({ name: new RegExp(`^${escape(company.trim())}$`, 'i') });
+    const acc = known(await Account.findOne({ name: new RegExp(`^${escape(company.trim())}$`, 'i') }));
     if (acc) return { account: acc, reason: 'Company name matches the account' };
   }
   return null;

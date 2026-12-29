@@ -1,6 +1,7 @@
 import { Message, Automation, Subscription } from '../models/index.js';
 import { deliver } from '../integrations/index.js';
 import { emit } from '../services/events.js';
+import { runEscalations } from '../services/handoffs.js';
 
 /** Send every queued message that is due. Safe to run from several processes: each message is claimed atomically. */
 export async function processDueMessages(limit = 50) {
@@ -52,6 +53,7 @@ export function startWorker(tickMs) {
     running = true;
     try {
       await processDueMessages();
+      await runEscalations();
       if (Date.now() - lastRenewalCheck > 6 * 3_600_000) {
         lastRenewalCheck = Date.now();
         await checkRenewals();

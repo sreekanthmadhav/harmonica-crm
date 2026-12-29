@@ -46,3 +46,18 @@ api.get = (p, params) => api(p, { params });
 api.post = (p, body) => api(p, { method: 'POST', body });
 api.patch = (p, body) => api(p, { method: 'PATCH', body });
 api.del = (p) => api(p, { method: 'DELETE' });
+
+/** Download a file the API serves behind sign-in (e.g. an email attachment). */
+api.download = async (p, filename) => {
+  const headers = { 'X-Company': companyStore.get() };
+  const token = tokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(BASE + p, { headers });
+  if (!res.ok) throw new ApiError(res.status, `Download failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'file';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};

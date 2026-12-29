@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { authorize, scopeFilter } from '../middleware/auth.js';
+import { authorize, scopeFilter, recordScope } from '../middleware/auth.js';
 import { ROLES } from '../config/roles.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound } from '../utils/httpError.js';
@@ -50,11 +50,13 @@ export function makeCrudRouter({
   extraFilter,
   beforeCreate,
   afterCreate,
+  afterUpdate,
   router = Router(),
 }) {
   const firmPop = { path: 'firm', select: 'name shortName brandColor pipeline useCases key terms delivery' };
   const pop = companyScoped && !populate.some((p) => p.path === 'firm') ? [...populate, firmPop] : populate;
-  const scoped = async (user, req) => ({ ...(ownerScoped ? await scopeFilter(user) : {}), ...(companyScoped && req ? req.companyFilter : {}) });
+  const shared = Boolean(Model.schema.path('team'));
+  const scoped = async (user, req) => ({ ...(ownerScoped ? await (shared ? recordScope(user) : scopeFilter(user)) : {}), ...(companyScoped && req ? req.companyFilter : {}) });
 
   router.get(
     '/',
@@ -126,6 +128,7 @@ export function makeCrudRouter({
       const before = doc.toObject();
       doc.set(body);
       await doc.save();
+      if (afterUpdate) await afterUpdate(doc, before, req);
       await doc.populate(pop);
       if (kind) {
         emit(`${kind}.updated`, { kind, record: doc, before, user: req.user });

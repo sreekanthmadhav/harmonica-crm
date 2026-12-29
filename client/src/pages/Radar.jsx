@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Radar as RadarIcon, RotateCcw, UserX, PhoneOff, CalendarX, Hourglass, Clock, BellRing, Moon, CheckCircle2, AlertTriangle, AlertOctagon, Info, Sparkles, MessageSquareOff, ShieldCheck } from 'lucide-react';
+import { Radar as RadarIcon, RotateCcw, UserX, PhoneOff, CalendarX, Hourglass, Clock, BellRing, Moon, CheckCircle2, AlertTriangle, AlertOctagon, Info, Sparkles, MessageSquareOff, ShieldCheck, Forward, UserRoundX } from 'lucide-react';
 import { useFetch } from '../api/hooks.js';
 import { PageHeader, PageLoader, Avatar, Badge, TierBadge } from '../components/ui.jsx';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
 import { inr, relative } from '../lib/format.js';
 
-const ICON = { returning: RotateCcw, unassigned: UserX, untouched: PhoneOff, no_followup: CalendarX, overdue_deals: Clock, stale_deals: Hourglass, renewals: BellRing, quiet_customers: Moon, stale_leads: MessageSquareOff, cross_sell: Sparkles };
+const ICON = { returning: RotateCcw, unassigned: UserX, untouched: PhoneOff, no_followup: CalendarX, overdue_deals: Clock, stale_deals: Hourglass, renewals: BellRing, quiet_customers: Moon, stale_leads: MessageSquareOff, cross_sell: Sparkles, handoffs_late: Forward, inactive_people: UserRoundX };
 // Status colours always travel with an icon and a word, never colour alone.
 const SEVERITY = {
   critical: { label: 'Act now', icon: AlertOctagon, cls: 'bg-red-50 text-red-700 border-red-200', bar: '#b91c1c' },
@@ -14,7 +14,7 @@ const SEVERITY = {
   warning: { label: 'This week', icon: Info, cls: 'bg-amber-50 text-amber-800 border-amber-200', bar: '#b45309' },
   info: { label: 'Opportunity', icon: Sparkles, cls: 'bg-sky-50 text-sky-700 border-sky-200', bar: '#0369a1' },
 };
-const LINK = { lead: (i) => `/leads/${i.id}`, deal: (i) => `/deals/${i.id}`, account: (i) => `/accounts/${i.id}`, subscription: (i) => (i.accountId ? `/accounts/${i.accountId}` : '/subscriptions') };
+const LINK = { lead: (i) => `/leads/${i.id}`, deal: (i) => `/deals/${i.id}`, account: (i) => `/accounts/${i.id}`, subscription: (i) => (i.accountId ? `/accounts/${i.accountId}` : '/subscriptions'), person: () => '/team-check' };
 
 function Item({ item, showCompany }) {
   return (
@@ -33,7 +33,7 @@ function Item({ item, showCompany }) {
   );
 }
 
-export default function Radar() {
+export default function Radar({ embedded = false }) {
   const { data, loading } = useFetch('/attention');
   const { isAll } = useCompany();
   if (loading && !data) return <PageLoader />;
@@ -42,7 +42,7 @@ export default function Radar() {
   const clear = sections.filter((s) => !s.count);
   return (
     <div>
-      <PageHeader kicker="Sell" title="Follow-up radar" subtitle="Everything that is slipping, in one place, so no customer is missed. Returning customers come first." />
+      {!embedded && <PageHeader kicker="Sell" title="Needs attention" subtitle="Everything that is slipping, in one place, so no customer is missed. Returning customers come first." />}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
         {sections.map((s) => {

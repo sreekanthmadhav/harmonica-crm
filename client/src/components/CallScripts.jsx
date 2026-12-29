@@ -24,6 +24,49 @@ export const VersionPill = ({ s }) => <span className="font-mono text-[11.5px] r
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 /** The script itself, laid out to be read aloud on a call. */
+/** Which part of the call a section is, from its heading. Opening and Find out are what a caller must not miss. */
+export function sectionKind(heading = '') {
+  const h = heading.toLowerCase();
+  if (/open|intro|greet/.test(h)) return 'opening';
+  if (/find out|discover|ask|question|qualif/.test(h)) return 'find_out';
+  return 'other';
+}
+
+function ScriptSection({ x }) {
+  const kind = sectionKind(x.heading);
+  if (kind === 'opening') {
+    return (
+      <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4">
+        <div className="text-[11.5px] font-bold uppercase tracking-wide text-blue-700 mb-1">① {x.heading} · say this first</div>
+        <div className="text-[17px] leading-8 text-neutral-900 font-medium whitespace-pre-line">{x.body}</div>
+      </div>
+    );
+  }
+  if (kind === 'find_out') {
+    const lines = String(x.body || '').split(/\n+/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+    return (
+      <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-4">
+        <div className="text-[11.5px] font-bold uppercase tracking-wide text-amber-800 mb-1.5">② {x.heading} · ask and note the answers</div>
+        {lines.length > 1 ? (
+          <ol className="space-y-1.5">
+            {lines.map((l, i) => (
+              <li key={i} className="flex gap-2 text-[15.5px] leading-7 text-neutral-900">
+                <span className="mt-1.5 h-5 w-5 shrink-0 rounded-full bg-amber-200 text-amber-900 text-[11px] font-bold grid place-items-center">{i + 1}</span>{l}
+              </li>
+            ))}
+          </ol>
+        ) : <div className="text-[15.5px] leading-7 text-neutral-900 whitespace-pre-line">{x.body}</div>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="text-[11.5px] font-semibold uppercase tracking-wide text-brand-700 mb-1">{x.heading}</div>
+      <div className="text-[15px] leading-7 text-neutral-900 whitespace-pre-line">{x.body}</div>
+    </div>
+  );
+}
+
 export function ScriptView({ s, personaName }) {
   const [open, setOpen] = useState(true);
   return (
@@ -35,12 +78,7 @@ export function ScriptView({ s, personaName }) {
       </div>
       {s.summary && <p className="text-[13.5px] text-neutral-600 mb-4">{s.summary}</p>}
       <div className="space-y-4">
-        {(s.sections || []).map((x, i) => (
-          <div key={i}>
-            <div className="text-[11.5px] font-semibold uppercase tracking-wide text-brand-700 mb-1">{x.heading}</div>
-            <div className="text-[15px] leading-7 text-neutral-900 whitespace-pre-line">{x.body}</div>
-          </div>
-        ))}
+        {(s.sections || []).map((x, i) => <ScriptSection key={i} x={x} />)}
       </div>
       {s.objections?.length > 0 && (
         <div className="mt-5 rounded-xl border border-neutral-200">
@@ -238,7 +276,7 @@ export function ScriptEditor({ base, firmId, onClose, onSaved }) {
         {s.sections.map((x, i) => (
           <div key={i} className="rounded-xl border border-neutral-200 p-3">
             <div className="flex gap-2 mb-2">
-              <input className="input flex-1" placeholder="Heading, e.g. Opening" value={x.heading} onChange={(e) => setRow('sections', i, { heading: e.target.value })} />
+              <input className="input flex-1" placeholder="Heading. Opening and Find out are highlighted for the caller" value={x.heading} onChange={(e) => setRow('sections', i, { heading: e.target.value })} />
               <button className="btn-ghost h-9 px-2" title="Move up" onClick={() => move('sections', i, -1)}><ChevronUp size={15} /></button>
               <button className="btn-ghost h-9 px-2" title="Move down" onClick={() => move('sections', i, 1)}><ChevronDown size={15} /></button>
               <button className="btn-ghost h-9 px-2" title="Remove" onClick={() => set({ sections: s.sections.filter((_, j) => j !== i) })}><Trash2 size={15} /></button>

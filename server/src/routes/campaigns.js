@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Campaign, Lead, Message } from '../models/index.js';
+import { Campaign, Lead, Message, Deal } from '../models/index.js';
 import { authorize } from '../middleware/auth.js';
 import { makeCrudRouter } from './crud.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -79,6 +79,29 @@ router.post(
     campaign.metrics.sent += queued;
     await campaign.save();
     res.json({ campaign, queued, skipped });
+  }),
+);
+
+/**
+ * What each campaign brought in, judged by sales rather than opens: leads, deals started,
+ * deals won and the first-year value won. Worked out live from the leads that carry the campaign.
+ */
+router.get(
+  '/results',
+  authorize('campaigns', 'read'),
+  asyncHandler(async (req, res) => {
+    const leads = await Lead.find({ ...req.companyFilter, campaign: { $ne: null } }).select('campaign').lean();
+    const byLead = new Map(leads.map((l) => [String(l._id), String(l.campaign)]));
+    const deals = await Deal.find({ lead: { $in: leads.map((l) => l._id) } }).select('lead stage firstYearValue').lean();
+    const out = {};
+    const row = (c) => (out[c] ||= { leads: 0, deals: 0, won: 0, wonValue: 0 });
+    for (const l of leads) row(String(l.campaign)).leads += 1;
+    for (const d of deals) {
+      const r = row(byLead.get(String(d.lead)));
+      r.deals += 1;
+      if (d.stage === 'won') { r.won += 1; r.wonValue += d.firstYearValue || 0; }
+    }
+    res.json(out);
   }),
 );
 

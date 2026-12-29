@@ -44,10 +44,18 @@ const dealSchema = new mongoose.Schema(
     devices: Number,
     source: String,
     nextStep: String,
+    // When the next step is due. Every open deal should have one; it is kept in step with one open task.
+    nextStepAt: Date,
+    // Stage checklist ticks: { [stageKey]: { [itemKey]: { at, by } } } (see config/checklists.js).
+    checks: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     lostReason: String,
     competitorNotes: String,
     tags: [String],
     owner: ownerField,
+    // Everyone else working this deal (technical team, managers, CTO, CEO). They can open it and log calls on it.
+    team: [{ type: ObjectId, ref: 'User', index: true }],
+    // Who makes the next step when it is not the owner (handed over from Log call).
+    nextStepBy: { type: ObjectId, ref: 'User' },
     createdBy: { type: ObjectId, ref: 'User' },
     stageChangedAt: Date,
     stageHistory: [{ stage: String, at: Date, by: { type: ObjectId, ref: 'User' } }],

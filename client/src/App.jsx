@@ -22,6 +22,7 @@ import Campaigns from './pages/Campaigns.jsx';
 import Automations from './pages/Automations.jsx';
 import Messages from './pages/Messages.jsx';
 import Team from './pages/Team.jsx';
+import TeamCheck from './pages/TeamCheck.jsx';
 import Integrations from './pages/Integrations.jsx';
 import Profile from './pages/Profile.jsx';
 import Companies from './pages/Companies.jsx';
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="automations" element={g('automations', <Automations />)} />
         <Route path="messages" element={g('messages', <Messages />)} />
         <Route path="team" element={g('users', <Team />)} />
+        <Route path="team-check" element={g('activities', <TeamCheck />)} />
         <Route path="integrations" element={g('integrations', <Integrations />)} />
         <Route path="profile" element={<Profile />} />
         <Route path="companies" element={g('companies', <Companies />)} />

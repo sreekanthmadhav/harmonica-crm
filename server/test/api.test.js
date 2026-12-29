@@ -441,7 +441,8 @@ test('import: contacts are matched or created with accounts; leads get the retur
   const own = (await call('sales', 'POST', '/import/contacts', { rows: [{ firstName: 'Own', email: 'own@importco.test', ownerEmail: 'director@harmonica.local' }] })).body;
   assert.equal(own.created, 1);
 
-  // Leads: a known contact comes back as a returning customer; a repeat is skipped.
+  // Leads: a contact whose company has bought comes back as a returning customer; a repeat is skipped.
+  await mongoose.connection.db.collection('accounts').updateOne({ _id: people[0].account }, { $set: { type: 'customer', wonDeals: 1 } });
   const leadRows = [
     { firstName: 'Imani', email: 'imani@importco.test', source: 'Expo / trade show', interestedIn: 'Energy monitoring; Demand control' },
     { firstName: 'Brand', lastName: 'New', email: 'new@leadimport.test', source: 'Nowhere' },
@@ -527,4 +528,191 @@ test('company sync adds a missing company with its catalogue and profile, and de
   const k2 = await Company.findById(k._id).lean();
   assert.equal(k2.profile.summary, 'Edited by the CEO');
   assert.ok(k2.profile.qualification.length > 0);
+});
+
+test('simplified flow: a saved lead gets its account and contact; Start deal, Log call and the next-step task', async () => {
+  const { migrateSimplifiedFlow } = await import('../src/services/salesFlow.js');
+  const { Campaign, Automation, Activity, Contact, Account } = await import('../src/models/index.js');
+  // Old data moves onto the new statuses, and stages get their checklists.
+  const old = { _id: new mongoose.Types.ObjectId() };
+  await mongoose.connection.db.collection('leads').insertOne({ ...old, firstName: 'Nora', status: 'nurturing', source: 'website', firm: new mongoose.Types.ObjectId(harmonicaId), tags: [] });
+  await migrateSimplifiedFlow({ Campaign, Automation });
+  const moved = await Lead.findById(old._id).lean();
+  assert.equal(moved.status, 'contacted');
+  assert.ok(moved.contact, 'old leads are linked to a contact');
+  const co = await Company.findById(harmonicaId).lean();
+  assert.ok(co.pipeline.find((s) => s.key === 'proposal').checklist.some((c) => c.auto === 'email_attachment'));
+  assert.ok(co.useCases.includes('Vibration monitoring'));
+
+  // Saving a lead finds or creates the company (account) and the person (contact).
+  const l1 = (await call('bdm', 'POST', '/leads', { firstName: 'Ravi', lastName: 'Menon', company: 'Flowline Pumps Pvt Ltd', email: 'ravi@flowline.test', phone: '+91 98470 11122', source: 'website' })).body;
+  assert.ok(l1.account?._id && l1.contact?._id);
+  assert.equal(l1.returning, false, 'a prospect is not a returning customer');
+  const acc = await Account.findById(l1.account._id).lean();
+  assert.equal(acc.name, 'Flowline Pumps Pvt Ltd');
+  assert.equal(acc.type, 'prospect');
+  // The same person enquiring for another company in the group reuses the contact.
+  const l2 = (await call('bdm', 'POST', '/leads', { firstName: 'Ravi', email: 'RAVI@flowline.test', company: 'Flowline Pumps Pvt Ltd', source: 'website', firm: harmonicaId })).body;
+  assert.equal(String(l2.contact._id), String(l1.contact._id));
+  assert.equal(await Contact.countDocuments({ email: 'ravi@flowline.test' }), 1);
+  // A person with no company is a contact without an account.
+  const solo = (await call('bdm', 'POST', '/leads', { firstName: 'Solo', email: 'solo@person.test', source: 'website' })).body;
+  assert.ok(solo.contact && !solo.account);
+
+  // Log call: speaking to a new lead makes it Contacted, and the next step becomes the one open task.
+  const c1 = await call('bdm', 'POST', '/calls', { lead: l1._id, outcome: 'connected', notes: 'Needs vibration on 12 pumps', nextStep: 'Send brochure', nextStepAt: new Date(Date.now() + 86_400_000).toISOString() });
+  assert.equal(c1.status, 201, JSON.stringify(c1.body));
+  assert.equal(c1.body.lead.status, 'contacted');
+  await call('bdm', 'POST', '/calls', { lead: l1._id, outcome: 'call_back', nextStepAt: new Date(Date.now() + 3 * 86_400_000).toISOString() });
+  const open = await Activity.find({ lead: l1._id, role: 'next_step', done: false }).lean();
+  assert.equal(open.length, 1, 'exactly one open next step');
+  assert.equal((await Activity.countDocuments({ lead: l1._id, type: 'call', done: true })), 2);
+
+  // Start deal: the deal opens at the first stage with the lead's account and contact, and a dated next step.
+  const conv = (await call('bdm', 'POST', `/leads/${l1._id}/convert`, {})).body;
+  assert.equal(conv.deal.stage, 'discovery');
+  assert.equal(String(conv.deal.account), String(l1.account._id));
+  assert.equal(String(conv.deal.contact), String(l1.contact._id));
+  assert.ok(conv.deal.nextStepAt);
+  assert.equal(await Activity.countDocuments({ lead: l1._id, role: 'next_step', done: false, deal: null }), 0, 'the lead task closed');
+  assert.equal(await Activity.countDocuments({ deal: conv.deal._id, role: 'next_step', done: false }), 1);
+  const dealId = conv.deal._id;
+
+  // Board shows the open leads lane (the converted lead is gone from it) and the deal.
+  const board = (await call('bdm', 'GET', '/deals/board')).body;
+  assert.ok(board.leads.some((x) => String(x._id) === String(l2._id)));
+  assert.ok(!board.leads.some((x) => String(x._id) === String(l1._id)));
+
+  // Log call on the deal: ticks checklist items and skips straight from Site survey to Proposal sent.
+  await call('bdm', 'PATCH', `/deals/${dealId}/stage`, { stage: 'site_survey' });
+  const c2 = await call('bdm', 'POST', '/calls', { deal: dealId, type: 'site_visit', notes: 'Saw 3 panels', checks: ['visited', 'points'], stage: 'proposal', nextStep: 'Proposal review call', nextStepAt: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+  assert.equal(c2.status, 201, JSON.stringify(c2.body));
+  let deal = await Deal.findById(dealId).lean();
+  assert.equal(deal.stage, 'proposal');
+  assert.ok(deal.checks.site_survey.visited && deal.checks.site_survey.points);
+  assert.equal(deal.nextStep, 'Proposal review call');
+  const bad = await call('bdm', 'PATCH', `/deals/${dealId}/checks`, { stage: 'proposal', item: 'nope', done: true });
+  assert.equal(bad.status, 400);
+
+  // Email with the proposal PDF attached, from the deal: sent, in the conversation, and it ticks "Proposal emailed".
+  const pdf = Buffer.from('%PDF-1.4 test proposal').toString('base64');
+  const up = await call('bdm', 'POST', '/messages/attachments', { name: 'Flowline proposal.pdf', type: 'application/pdf', data: pdf, deal: dealId });
+  assert.equal(up.status, 201, JSON.stringify(up.body));
+  const big = await call('bdm', 'POST', '/messages/attachments', { name: 'big.pdf', data: Buffer.alloc(3 * 1024 * 1024 + 10).toString('base64') });
+  assert.equal(big.status, 400);
+  const sent = await call('bdm', 'POST', '/messages', { channel: 'email', to: 'ravi@flowline.test', subject: 'Proposal', body: 'Please find our proposal attached.', deal: dealId, attachments: [up.body._id] });
+  assert.equal(sent.status, 201, JSON.stringify(sent.body));
+  assert.equal(sent.body.status, 'sent');
+  assert.equal(sent.body.attachments[0].name, 'Flowline proposal.pdf');
+  deal = await Deal.findById(dealId).lean();
+  assert.ok(deal.checks.proposal?.sent, 'proposal emailed is ticked by the CRM');
+  // A reply logged by hand, and one arriving by WhatsApp webhook, both land in the conversation.
+  await call('bdm', 'POST', '/messages', { channel: 'email', direction: 'inbound', to: 'ravi@flowline.test', body: 'Thanks, reviewing with our MD.', deal: dealId });
+  process.env.INBOUND_WEBHOOK_TOKEN = 'tok';
+  const hook = await fetch(`${base}/integrations/webhooks/whatsapp?token=tok`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: '919847011122', id: 'wamid.1', type: 'text', text: { body: 'Can we meet Friday?' } }] } }] }] }),
+  });
+  assert.equal((await hook.json()).matched, true);
+  const convo = (await call('bdm', 'GET', `/messages/conversation?deal=${dealId}`)).body;
+  assert.deepEqual(convo.data.map((m) => m.direction), ['outbound', 'inbound', 'inbound']);
+  assert.equal(convo.data[2].body, 'Can we meet Friday?');
+  const file = await fetch(`${base}/messages/attachments/${up.body._id}`, { headers: { Authorization: `Bearer ${tokens.bdm}` } });
+  assert.equal(Buffer.from(await file.arrayBuffer()).toString(), '%PDF-1.4 test proposal');
+
+  // Won: the deal needs no next step any more.
+  await call('bdm', 'PATCH', `/deals/${dealId}/stage`, { stage: 'won' });
+  assert.equal(await Activity.countDocuments({ deal: dealId, role: 'next_step', done: false }), 0);
+  // Reopening a lost deal is allowed.
+  const d2 = (await call('bdm', 'POST', `/leads/${l2._id}/convert`, {})).body.deal;
+  await call('bdm', 'PATCH', `/deals/${d2._id}/stage`, { stage: 'lost', lostReason: 'Went silent' });
+  const reopened = await call('bdm', 'PATCH', `/deals/${d2._id}/stage`, { stage: 'discovery' });
+  assert.equal(reopened.body.stage, 'discovery');
+});
+
+test('my day: overdue, today and upcoming never overlap', async () => {
+  const soon = new Date(Date.now() + 60_000);
+  const later = new Date(Date.now() + 3 * 86_400_000);
+  const past = new Date(Date.now() - 3_600_000);
+  const mk = (subject, dueAt) => call('bdm', 'POST', '/activities', { type: 'task', subject, dueAt });
+  await mk('TZ past', past); await mk('TZ soon', soon); await mk('TZ later', later);
+  const get = async (due) => (await call('bdm', 'GET', `/activities?due=${due}&tzOffset=-330&limit=500&q=TZ`)).body.data.map((a) => a.subject);
+  const [o, t, u] = [await get('overdue'), await get('today'), await get('upcoming')];
+  assert.ok(o.includes('TZ past') && !t.includes('TZ past') && !u.includes('TZ past'));
+  assert.ok(!o.includes('TZ later') && !t.includes('TZ later') && u.includes('TZ later'));
+  assert.ok(!o.includes('TZ soon'));
+});
+
+test('hand a call up the team: it lands in their day, and missed calls are escalated', async () => {
+  const { Activity, Notification, User } = await import('../src/models/index.js');
+  const { runEscalations } = await import('../src/services/handoffs.js');
+  for (const [role, email] of [['tech', 'tech@harmonica.local'], ['cto', 'cto@harmonica.local']]) {
+    tokens[role] = (await call(null, 'POST', '/auth/login', { email, password: 'Harmonica@123' })).body.token;
+  }
+  const tech = await User.findOne({ email: 'tech@harmonica.local' }).lean();
+  const cto = await User.findOne({ email: 'cto@harmonica.local' }).lean();
+  const bdm = await User.findOne({ email: 'bdm@harmonica.local' }).lean();
+  const director = await User.findOne({ email: 'director@harmonica.local' }).lean();
+
+  // Who sales can hand a call to: their own managers come first.
+  const people = (await call('sales', 'GET', '/team/people')).body.data;
+  assert.equal(people[0].relation, 'me');
+  assert.equal(people[1].name, 'Rahul Nair');
+  assert.equal(people[1].relation, 'manager');
+  assert.ok(people.some((p) => p._id === String(tech._id) && p.relation === 'technical'));
+
+  // Sales spoke first; the customer asked for a technical call back.
+  const lead = (await call('bdm', 'POST', '/leads', { firstName: 'Kiran', company: 'Handoff Polymers', phone: '+91 90000 22222', source: 'cold_call' })).body;
+  const before = await call('tech', 'GET', `/leads/${lead._id}`);
+  assert.equal(before.status, 404, 'the engineer cannot see a lead they are not on');
+  const when = new Date(Date.now() + 86_400_000).toISOString();
+  const r = await call('bdm', 'POST', '/calls', { lead: lead._id, outcome: 'connected', notes: 'Wants a technical call on VFD failures', nextStep: 'Technical call on VFD failures', nextStepAt: when, nextStepBy: String(tech._id), handoffNote: 'Six VFDs trip weekly' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const task = await Activity.findOne({ lead: lead._id, role: 'next_step', done: false }).lean();
+  assert.equal(String(task.owner), String(tech._id));
+  assert.equal(task.handoff, true);
+  assert.equal(String(task.requestedBy), String(bdm._id));
+  assert.equal(task.notes, 'Six VFDs trip weekly');
+  assert.equal(await Notification.countDocuments({ user: tech._id, kind: 'handoff' }), 1);
+  // The engineer can now open the lead, sees the call in Upcoming, and the BDM sees it under "asked of others".
+  assert.equal((await call('tech', 'GET', `/leads/${lead._id}`)).status, 200);
+  const up = (await call('tech', 'GET', '/activities?due=upcoming&limit=200')).body.data;
+  assert.ok(up.some((a) => a._id === String(task._id) && a.requestedBy?.name === 'Rahul Nair'));
+  const asked = (await call('bdm', 'GET', '/activities?asked=me')).body.data;
+  assert.deepEqual(asked.map((a) => a._id), [String(task._id)]);
+  // Editing the lead without saying who calls keeps the call with the engineer.
+  await call('bdm', 'PATCH', `/leads/${lead._id}`, { nextFollowUpAt: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+  assert.equal(String((await Activity.findById(task._id).lean()).owner), String(tech._id));
+
+  // Not made: 3 hours late tells the engineer and the BDM; 30 hours late tells their managers (CTO, director).
+  await Activity.updateOne({ _id: task._id }, { dueAt: new Date(Date.now() - 3 * 3_600_000) });
+  assert.equal((await runEscalations()).reminded, 1);
+  assert.equal((await runEscalations()).reminded, 0, 'never twice');
+  assert.equal(await Notification.countDocuments({ user: bdm._id, kind: 'handoff_late' }), 1);
+  const radar = (await call('bdm', 'GET', '/attention')).body.sections.find((s) => s.key === 'handoffs_late');
+  assert.equal(radar.count, 1);
+  await Activity.updateOne({ _id: task._id }, { dueAt: new Date(Date.now() - 30 * 3_600_000) });
+  assert.equal((await runEscalations()).escalated, 1);
+  assert.equal(await Notification.countDocuments({ user: cto._id, kind: 'escalation' }), 1);
+  assert.equal(await Notification.countDocuments({ user: director._id, kind: 'escalation' }), 1);
+  const bell = (await call('cto', 'GET', '/notifications')).body;
+  assert.ok(bell.unread >= 1 && /at risk/.test(bell.data[0].title));
+  await call('cto', 'POST', '/notifications/read-all');
+  assert.equal((await call('cto', 'GET', '/notifications')).body.unread, 0);
+
+  // The engineer makes the call: the handed-over step closes, the BDM is told, and the next step goes back to the owner.
+  const made = await call('tech', 'POST', '/calls', { lead: lead._id, outcome: 'connected', notes: 'Explained VFD monitoring; wants a site survey', nextStep: 'Book site survey', nextStepAt: when });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal((await Activity.findById(task._id).lean()).done, true);
+  assert.equal(await Notification.countDocuments({ user: bdm._id, kind: 'handoff_done' }), 1);
+  const next = await Activity.findOne({ lead: lead._id, role: 'next_step', done: false }).lean();
+  assert.equal(String(next.owner), String(bdm._id));
+  assert.equal(next.handoff, false);
+
+  // Team check for the director shows the engineer, with when they last used the CRM.
+  const team = (await call('director', 'GET', '/team')).body.data;
+  const row = team.find((t) => t.name === 'Priya Raman');
+  assert.ok(row && row.lastSeenAt && row.roleLabel === 'Technical team');
+  // A sales executive's team check only shows themselves.
+  assert.deepEqual((await call('sales', 'GET', '/team')).body.data.map((t) => t.name), ['Vivek Krishnan']);
 });

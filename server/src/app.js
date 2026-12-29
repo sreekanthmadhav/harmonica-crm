@@ -15,6 +15,7 @@ import userRoutes from './routes/users.js';
 import leadRoutes from './routes/leads.js';
 import dealRoutes from './routes/deals.js';
 import { accounts, contacts, products, activities, subscriptions } from './routes/records.js';
+import callRoutes from './routes/calls.js';
 import campaignRoutes from './routes/campaigns.js';
 import automationRoutes from './routes/automations.js';
 import messageRoutes from './routes/messages.js';
@@ -26,6 +27,7 @@ import scriptRoutes from './routes/scripts.js';
 import sampleRoutes from './routes/sample.js';
 import importRoutes from './routes/import.js';
 import cronRoutes from './routes/cron.js';
+import teamRoutes from './routes/team.js';
 import { publicSchedule, installSchedule } from './routes/installSchedule.js';
 
 export function createApp() {
@@ -53,6 +55,7 @@ export function createApp() {
   api.use('/contacts', contacts);
   api.use('/deals', dealRoutes);
   api.use('/activities', activities);
+  api.use('/calls', callRoutes);
   api.use('/products', products);
   api.use('/subscriptions', subscriptions);
   api.use('/campaigns', campaignRoutes);
@@ -64,6 +67,7 @@ export function createApp() {
   api.use('/sample-data', sampleRoutes);
   api.use('/import', importRoutes);
   api.use('/install-schedule', installSchedule);
+  api.use('/', teamRoutes);
   api.use('/', miscRoutes);
   app.use('/api', api);
   app.use('/api', notFoundHandler);

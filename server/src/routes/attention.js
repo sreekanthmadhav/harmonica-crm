@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { Lead, Deal, Account, Activity, Subscription } from '../models/index.js';
+import { Lead, Deal, Account, Activity, Subscription, User } from '../models/index.js';
+import { HANDOFF_RULES } from '../config/handoffs.js';
+import { maybeRunEscalations } from '../services/handoffs.js';
 import { scopeFilter } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { can, ROLES } from '../config/roles.js';
@@ -40,6 +42,29 @@ export async function buildRadar(req) {
   const sections = [];
   const add = (key, title, hint, severity, items) => sections.push({ key, title, hint, severity, count: items.length, items: items.slice(0, LIMIT) });
 
+  // Calls handed up the team (to a manager, the technical team, the CTO or CEO) that have not been made.
+  // Shown to the person who must call, the person who asked, and the managers above them.
+  {
+    const mine = scope.owner ? (scope.owner.$in || [scope.owner]) : null;
+    const hf = { ...cf, role: 'next_step', done: false, handoff: true, dueAt: { $lt: new Date(now) } };
+    if (mine) hf.$or = [{ owner: { $in: mine } }, { requestedBy: { $in: mine } }];
+    const late = await Activity.find(hf).populate([{ path: 'owner', select: 'name avatarColor' }, { path: 'requestedBy', select: 'name' }, { path: 'firm', select: 'name shortName brandColor' }]).sort('dueAt').lean();
+    add('handoffs_late', 'Handed-over calls not made', `Someone was asked to call and has not logged it. Managers are alerted after ${HANDOFF_RULES.escalateAfterHours} hours.`, 'critical', late.map((t) => ({
+      kind: t.deal ? 'deal' : 'lead', id: t.deal || t.lead, title: t.subject, subtitle: `${t.owner?.name || 'Someone'} to call${t.requestedBy ? `, asked by ${t.requestedBy.name}` : ''}`, firm: t.firm, owner: t.owner, at: t.dueAt,
+      why: `${waited(now - new Date(t.dueAt))} late`,
+    })));
+  }
+  // Managers: people with calls waiting who have not opened the CRM for a few days.
+  if (ROLES[role]?.scope !== 'own') {
+    const quiet = new Date(now - HANDOFF_RULES.inactiveDays * DAY);
+    const people = await User.find({ active: true, ...(scope.owner ? { _id: { $in: scope.owner.$in || [scope.owner] } } : {}), $and: [{ $or: [{ lastSeenAt: { $lt: quiet } }, { lastSeenAt: null }] }] }).select('name avatarColor lastSeenAt lastLoginAt').lean();
+    const waiting = new Map((await Activity.aggregate([{ $match: { owner: { $in: people.map((p) => p._id) }, done: false, role: 'next_step' } }, { $group: { _id: '$owner', n: { $sum: 1 } } }])).map((r) => [String(r._id), r.n]));
+    const idle = people.filter((p) => waiting.get(String(p._id)));
+    add('inactive_people', 'Team members not using the CRM', `Calls are waiting for them and they have not opened the CRM in ${HANDOFF_RULES.inactiveDays} days.`, 'serious', idle.map((p) => ({
+      kind: 'person', id: p._id, title: p.name, subtitle: `${waiting.get(String(p._id))} calls waiting`, owner: p, at: p.lastSeenAt || p.lastLoginAt, why: p.lastSeenAt || p.lastLoginAt ? 'Last seen' : 'Never signed in',
+    })));
+  }
+
   if (can(role, 'leads', 'read')) {
     const base = { ...cf, ...scope, status: OPEN_LEAD };
     const [returning, unassigned, untouched, noFollow] = await Promise.all([
@@ -47,12 +72,12 @@ export async function buildRadar(req) {
       // Unassigned leads go to managers (team or all scope), who assign them.
       Object.keys(scope).length && ROLES[role]?.scope === 'own' ? [] : Lead.find({ ...cf, status: OPEN_LEAD, owner: null, createdAt: { $lt: new Date(now - RULES.unassignedLeadHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
       Lead.find({ ...base, $and: [{ owner: { $ne: null } }], status: 'new', createdAt: { $lt: new Date(now - RULES.firstContactHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
-      Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
+      Lead.find({ ...base, status: { $in: ['contacted', 'qualified'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
     ]);
     add('returning', 'Returning customers waiting', 'Existing customers who enquired again. Call within 2 hours.', 'critical', returning.map((l) => leadOut(l, l.matchReason || 'Known customer')));
     add('unassigned', 'Leads with no owner', `Assign within ${RULES.unassignedLeadHours} hours of arrival.`, 'serious', unassigned.map((l) => leadOut(l, 'No owner')));
     add('untouched', 'New leads not contacted', `First contact is due within ${RULES.firstContactHours} hours.`, 'serious', untouched.map((l) => ({ ...leadOut(l, `Waiting ${waited(now - new Date(l.createdAt))}`), at: l.createdAt })));
-    const old = await Lead.find({ ...base, status: { $in: ['contacted', 'qualified', 'nurturing'] }, createdAt: { $lt: new Date(now - RULES.staleLeadDays * DAY) } }).populate(pop).lean();
+    const old = await Lead.find({ ...base, status: { $in: ['contacted', 'qualified'] }, createdAt: { $lt: new Date(now - RULES.staleLeadDays * DAY) } }).populate(pop).lean();
     const touched = new Set((await Activity.distinct('lead', { lead: { $in: old.map((l) => l._id) }, createdAt: { $gte: new Date(now - RULES.staleLeadDays * DAY) } })).map(String));
     const stale = old.filter((l) => !touched.has(String(l._id)));
     add('stale_leads', 'Leads with no contact for 14 days', 'Move each one forward, put it in nurture, or close it with a reason.', 'warning', stale.map((l) => leadOut(l, 'No contact logged in 14 days')));
@@ -61,10 +86,12 @@ export async function buildRadar(req) {
 
   if (can(role, 'deals', 'read')) {
     const base = { ...cf, ...scope, stage: { $nin: CLOSED } };
-    const [overdue, stale] = await Promise.all([
+    const [noStep, overdue, stale] = await Promise.all([
+      Deal.find({ ...base, $or: [{ nextStepAt: null }, { nextStepAt: { $lt: new Date(now) } }] }).populate([...pop, { path: 'account', select: 'name' }]).sort('nextStepAt').lean(),
       Deal.find({ ...base, expectedCloseDate: { $lt: new Date(now) } }).populate([...pop, { path: 'account', select: 'name' }]).sort('expectedCloseDate').lean(),
       Deal.find({ ...base, $or: [{ stageChangedAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }, { stageChangedAt: null, createdAt: { $lt: new Date(now - RULES.staleDealDays * DAY) } }] }).populate([...pop, { path: 'account', select: 'name' }]).sort('stageChangedAt').lean(),
     ]);
+    add('no_next_step', 'Deals with no or overdue next step', 'Every open deal needs one dated next step. Log a call to set it.', 'serious', noStep.map((d) => dealOut(d, d.nextStepAt ? 'Next step overdue' : 'No next step')));
     add('overdue_deals', 'Deals past their close date', 'Update the date or the stage, so the forecast stays honest.', 'serious', overdue.map((d) => dealOut(d, 'Close date passed')));
     add('stale_deals', 'Deals stuck in one stage', `No stage change for ${RULES.staleDealDays} days.`, 'warning', stale.map((d) => dealOut(d, 'Stuck')));
   }
@@ -105,6 +132,9 @@ export async function buildRadar(req) {
   return { total, rules: RULES, careRules: CARE_RULES, sections };
 }
 
-router.get('/', asyncHandler(async (req, res) => res.json(await buildRadar(req))));
+router.get('/', asyncHandler(async (req, res) => {
+  await maybeRunEscalations();
+  res.json(await buildRadar(req));
+}));
 
 export default router;

@@ -8,9 +8,9 @@ export function Badge({ children, className = '', style, title }) {
   return <span title={title} style={style} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium leading-4 whitespace-nowrap ${className || 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>{children}</span>;
 }
 
-export function StatusBadge({ value, styles }) {
+export function StatusBadge({ value, styles, labels }) {
   if (!value) return null;
-  return <Badge className={styles?.[value]}>{titleCase(value)}</Badge>;
+  return <Badge className={styles?.[value]}>{labels?.[value] || titleCase(value)}</Badge>;
 }
 
 export function Avatar({ user, size = 28 }) {

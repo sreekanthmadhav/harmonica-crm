@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users2, Building2, Contact2, KanbanSquare, CheckSquare, Repeat, Package, Megaphone,
-  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, Radar, BookUser, ScrollText, CalendarClock,
+  Workflow, Send, ShieldCheck, Plug, Search, LogOut, Menu, X, KeyRound, Briefcase, Radar, BookUser, ScrollText, CalendarClock, UsersRound,
 } from 'lucide-react';
+import Bell from './Bell.jsx';
 import CompanySwitcher from './CompanySwitcher.jsx';
 import { useCompany } from '../context/CompanyContext.jsx';
 import { PageLoader } from './ui.jsx';
@@ -17,21 +18,21 @@ import { ROLE_STYLE } from '../lib/constants.js';
 const NAV = [
   { group: 'Sell', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, res: 'dashboard', end: true },
-    { to: '/radar', label: 'Follow-up radar', icon: Radar, res: 'dashboard', badge: 'radar' },
+    { to: '/activities', label: 'My day', icon: CheckSquare, res: 'activities', badge: 'radar' },
     { to: '/leads', label: 'Leads', icon: Users2, res: 'leads' },
     { to: '/deals', label: 'Pipeline', icon: KanbanSquare, res: 'deals' },
     { to: '/accounts', label: 'Accounts', icon: Building2, res: 'accounts' },
     { to: '/contacts', label: 'Contacts', icon: Contact2, res: 'contacts' },
-    { to: '/activities', label: 'Tasks & activities', icon: CheckSquare, res: 'activities' },
-    { to: '/profiles', label: 'Customer profiles', icon: BookUser, res: 'companies' },
     { to: '/scripts', label: 'Call scripts', icon: ScrollText, res: 'scripts' },
+    { to: '/team-check', label: 'Team check', icon: UsersRound, res: 'activities', managers: true },
   ] },
   { group: 'Grow', items: [
     { to: '/install-schedule', label: 'Install schedule', icon: CalendarClock, res: 'deals' },
     { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, res: 'subscriptions' },
     { to: '/campaigns', label: 'Campaigns', icon: Megaphone, res: 'campaigns' },
     { to: '/automations', label: 'Automations', icon: Workflow, res: 'automations' },
-    { to: '/messages', label: 'Outbox', icon: Send, res: 'messages' },
+    { to: '/messages', label: 'Messages', icon: Send, res: 'messages' },
+    { to: '/profiles', label: 'Customer profiles', icon: BookUser, res: 'companies' },
     { to: '/products', label: 'Products & services', icon: Package, res: 'products' },
   ] },
   { group: 'Admin', items: [
@@ -109,7 +110,7 @@ export default function Layout() {
       <PhaseWaves className="h-3 mx-5 opacity-80" />
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => can(i.res, i.action || 'read'));
+          const items = g.items.filter((i) => can(i.res, i.action || 'read') && (!i.managers || session?.role?.scope !== 'own'));
           if (!items.length) return null;
           return (
             <div key={g.group}>
@@ -152,7 +153,8 @@ export default function Layout() {
           <button className="lg:hidden p-1.5 -ml-1.5" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
           <CompanySwitcher />
           <GlobalSearch />
-          <div className="ml-auto relative">
+          <div className="ml-auto"><Bell /></div>
+          <div className="relative">
             <button onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-neutral-100">
               <Avatar user={user} size={28} />
               <span className="hidden md:block text-sm font-medium">{user?.name?.split(' ')[0]}</span>

@@ -38,7 +38,7 @@ export default function Messages() {
 
   return (
     <div>
-      <PageHeader kicker="Grow" title="Outbox" subtitle="Every automated and manual follow-up, scheduled or sent. Without live credentials, messages are marked simulated."
+      <PageHeader kicker="Grow" title="Messages" subtitle="Every email and WhatsApp in and out, automated or by hand. Each person's thread is also on their lead and deal. Without live credentials, sends are marked simulated."
         actions={can('messages', 'create') && <button className="btn-primary" onClick={() => setCompose({ channel: 'email', to: '', subject: '', body: '' })}><Send size={15} /> Compose</button>} />
       <div className="flex flex-wrap gap-3 mb-4">
         <FilterChips value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All statuses" options={['queued', 'sent', 'failed', 'skipped', 'cancelled'].map((s) => ({ value: s, label: titleCase(s) }))} />

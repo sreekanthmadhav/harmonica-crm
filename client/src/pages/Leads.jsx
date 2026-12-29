@@ -2,7 +2,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import ListPage from '../components/ListPage.jsx';
 import { leadFields } from '../lib/schemas.js';
 import { OwnerCell, StatusBadge, Badge } from '../components/ui.jsx';
-import { LEAD_STATUS_STYLE } from '../lib/constants.js';
+import { LEAD_STATUS_STYLE, LEAD_STATUS_LABEL } from '../lib/constants.js';
 import { inr, titleCase, relative } from '../lib/format.js';
 import { useFetch } from '../api/hooks.js';
 import { useCompany } from '../context/CompanyContext.jsx';
@@ -45,7 +45,7 @@ export default function Leads() {
       defaults={{ status: 'new', source: 'website', score: 30, consent: { email: true, whatsapp: false } }}
       linkTo={(r) => `/leads/${r._id}`}
       filters={[
-        { key: 'status', label: 'Status', options: (meta?.leadStatuses || []).map((s) => ({ value: s, label: titleCase(s) })) },
+        { key: 'status', label: 'Status', options: (meta?.leadStatuses || []).map((s) => ({ value: s, label: LEAD_STATUS_LABEL[s] || titleCase(s) })) },
         { key: 'source', label: 'Source', options: sources.map((s) => ({ value: s, label: meta?.sourceLabels?.[s] || titleCase(s) })) },
         ...(track ? [{ key: 'details.track', label: track.label, options: track.options }] : []),
         ...(personas.length ? [{ key: 'persona', label: 'Persona', options: personas.filter((p) => p.audience !== 'user').map((p) => ({ value: p.key, label: isAll ? `${p.firmName}: ${p.name}` : p.name })) }] : []),
@@ -57,7 +57,7 @@ export default function Leads() {
         { key: 'name', label: 'Name', render: (r) => <div><div className="font-medium flex items-center gap-2">{r.name}{r.returning && <ReturningBadge />}</div><div className="text-[12px] text-neutral-500">{r.title}</div></div>, csv: (r) => r.name },
         { key: 'persona', label: 'Persona', render: (r) => (r.persona ? <span className="text-[13px] text-neutral-700">{personaName(r.firm, r.persona)}</span> : <span className="text-neutral-300">—</span>), csv: (r) => personaName(r.firm, r.persona) },
         { key: 'company', label: 'Company', render: (r) => <div><div>{r.company}</div><div className="text-[12px] text-neutral-500">{[r.industry, r.city].filter(Boolean).join(' · ')}</div></div>, csv: (r) => r.company },
-        { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} styles={LEAD_STATUS_STYLE} />, csv: (r) => r.status },
+        { key: 'status', label: 'Status', render: (r) => <StatusBadge value={r.status} styles={LEAD_STATUS_STYLE} labels={LEAD_STATUS_LABEL} />, csv: (r) => r.status },
         { key: 'source', label: 'Source', render: (r) => <Badge>{meta?.sourceLabels?.[r.source] || titleCase(r.source)}</Badge>, csv: (r) => r.source },
         { key: 'score', label: 'Score', render: (r) => <ScoreBar score={r.score} />, csv: (r) => r.score },
         { key: 'estimatedValue', label: 'Est. value', className: 'text-right', render: (r) => <span className="tabular-nums">{inr(r.estimatedValue, { compact: true })}</span>, csv: (r) => r.estimatedValue },

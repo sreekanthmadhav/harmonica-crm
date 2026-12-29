@@ -39,6 +39,11 @@ export const ROLES = {
     description: 'Runs campaigns and nurture automations, owns lead intake.',
     scope: 'all',
   },
+  technical: {
+    label: 'Technical team',
+    description: 'Site surveys, demos and technical calls that sales hands over. A CTO with engineers reporting to them sees their work too.',
+    scope: 'team',
+  },
   support: {
     label: 'Customer Success',
     description: 'Looks after installed customers, subscriptions and renewals.',
@@ -78,6 +83,11 @@ export const PERMISSIONS = {
     dashboard: R, companies: R, leads: [...ALL, 'export'], accounts: R, contacts: [...RW, 'export'],
     deals: R, activities: RW, products: R, subscriptions: R, campaigns: ALL,
     automations: ALL, messages: RW, users: R, integrations: R, reports: R, scripts: [...ALL, 'publish'],
+  },
+  technical: {
+    dashboard: R, companies: R, leads: RW, accounts: RW, contacts: RW, deals: RW, activities: ALL,
+    products: R, subscriptions: R, campaigns: R, automations: R,
+    messages: RW, users: R, integrations: [], reports: R, scripts: RW,
   },
   support: {
     dashboard: R, companies: R, leads: R, accounts: RW, contacts: RW, deals: R, activities: ALL,

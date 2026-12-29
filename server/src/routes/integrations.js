@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { listIntegrations, deliver } from '../integrations/index.js';
-import { Message, Lead, Contact } from '../models/index.js';
+import { Message, Lead, Contact, Deal } from '../models/index.js';
 import { cancelPendingFor } from '../automation/engine.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
+import { phoneRx } from '../services/salesFlow.js';
 import { CHANNELS } from '../config/pipeline.js';
 
 const router = Router();
@@ -37,21 +38,45 @@ router.get('/webhooks/:channel', (req, res) => {
   res.sendStatus(403);
 });
 
+/**
+ * Read the sender, subject and text from the payload shapes providers send:
+ * our own { from, subject, body }, SendGrid/Mailgun/Postmark inbound email, and the
+ * WhatsApp Cloud API webhook (entry[].changes[].value.messages[]).
+ */
+export function normaliseInbound(channel, b = {}) {
+  const wa = b.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+  if (wa) return { from: wa.from, body: wa.text?.body || wa.button?.text || wa.interactive?.button_reply?.title || `[${wa.type}]`, providerMessageId: wa.id };
+  const raw = b.from || b.sender || b.From || b.FromFull?.Email || '';
+  const email = String(raw).match(/[^\s<>"]+@[^\s<>"]+/)?.[0];
+  return {
+    from: channel === 'email' ? (email || raw).toLowerCase() : raw,
+    subject: b.subject || b.Subject,
+    body: b.body || b.text || b['stripped-text'] || b['body-plain'] || b.TextBody || b.StrippedTextReply || '',
+    providerMessageId: b.MessageID || b['Message-Id'] || b.messageId,
+  };
+}
+
 router.post(
   '/webhooks/:channel',
   asyncHandler(async (req, res) => {
     const token = req.query.token || req.headers['x-webhook-token'];
     if (!process.env.INBOUND_WEBHOOK_TOKEN || token !== process.env.INBOUND_WEBHOOK_TOKEN) throw new HttpError(401, 'Bad webhook token');
     const channel = req.params.channel;
-    // Normalised shape; adapt provider payloads here as integrations go live.
-    const { from, body, subject } = req.body;
+    if (!CHANNELS.includes(channel)) throw new HttpError(400, 'Unknown channel');
+    const { from, body, subject, providerMessageId } = normaliseInbound(channel, req.body);
     if (!from) return res.json({ ok: true, ignored: true });
     const digits = String(from).replace(/[^\d]/g, '').slice(-10);
-    const match = channel === 'email' ? { email: String(from).toLowerCase() } : { $or: [{ whatsapp: new RegExp(`${digits}$`) }, { phone: new RegExp(`${digits}$`) }] };
-    const [lead, contact] = await Promise.all([Lead.findOne(match), Contact.findOne(match)]);
-    await Message.create({ channel, direction: 'inbound', to: from, subject, body, status: 'delivered', sentAt: new Date(), lead: lead?._id, contact: contact?._id, account: contact?.account });
+    const match = channel === 'email' ? { email: from } : digits.length === 10 ? { $or: [{ whatsapp: phoneRx(digits) }, { phone: phoneRx(digits) }] } : { _id: null };
+    const contact = await Contact.findOne(match);
+    // The most recent open lead and deal for this person, so the reply lands where the work is.
+    const lead = await Lead.findOne({ $or: [match, ...(contact ? [{ contact: contact._id }] : [])] }).sort('-updatedAt');
+    const deal = contact ? await Deal.findOne({ contact: contact._id, stage: { $nin: ['won', 'lost'] } }).sort('-updatedAt') : null;
+    await Message.create({
+      channel, direction: 'inbound', from, subject, body, status: 'delivered', sentAt: new Date(), scheduledAt: new Date(), providerMessageId,
+      lead: lead?._id, contact: contact?._id || lead?.contact, account: contact?.account || lead?.account, deal: deal?._id, firm: deal?.firm || lead?.firm,
+    });
     const cancelled = await cancelPendingFor({ lead: lead?._id, contact: contact?._id });
-    if (lead && ['new', 'nurturing'].includes(lead.status)) {
+    if (lead && lead.status === 'new') {
       lead.status = 'contacted';
       await lead.save();
     }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, LayoutGrid, List, CalendarDays, Cpu } from 'lucide-react';
+import { Plus, LayoutGrid, List, CalendarDays, Cpu, CheckSquare, Inbox, ArrowRight, RotateCcw } from 'lucide-react';
+import { HEALTH, dealHealth, checklistProgress } from '../lib/dealHealth.js';
+import { LEAD_STATUS_LABEL } from '../lib/constants.js';
 import { useFetch } from '../api/hooks.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -14,10 +16,14 @@ import { useCompany } from '../context/CompanyContext.jsx';
 import { CompanyMark, CompanyTag } from '../components/CompanySwitcher.jsx';
 import { inr, date, titleCase } from '../lib/format.js';
 
-function DealCard({ d, onDragStart }) {
+function DealCard({ d, onDragStart, stages }) {
   const overdue = d.expectedCloseDate && new Date(d.expectedCloseDate) < new Date() && !['won', 'lost'].includes(d.stage);
+  const health = dealHealth(d, stages);
+  const stage = stages.find((s) => s.key === d.stage);
+  const p = checklistProgress(d, stage);
   return (
-    <Link to={`/deals/${d._id}`} draggable onDragStart={(e) => onDragStart(e, d)} className="block bg-white rounded-lg border border-neutral-200 p-3 hover:border-neutral-400 hover:shadow-card transition cursor-grab active:cursor-grabbing">
+    <Link to={`/deals/${d._id}`} draggable onDragStart={(e) => onDragStart(e, d)} title={HEALTH[health].label}
+      className="block bg-white rounded-lg border border-neutral-200 border-l-4 p-3 hover:border-neutral-400 hover:shadow-card transition cursor-grab active:cursor-grabbing" style={{ borderLeftColor: HEALTH[health].color }}>
       <div className="text-[13px] font-medium leading-snug line-clamp-2">{d.name}</div>
       <div className="text-[12px] text-neutral-500 mt-0.5 truncate">{d.account?.name}</div>
       {cardHint(d) && <div className="mt-1.5 text-[11.5px] text-neutral-600 truncate"><span className="rounded bg-neutral-100 px-1.5 py-0.5">{cardHint(d)}</span></div>}
@@ -29,11 +35,52 @@ function DealCard({ d, onDragStart }) {
         <Avatar user={d.owner} size={24} />
       </div>
       <div className="flex items-center gap-2.5 mt-2 pt-2 border-t border-neutral-100 text-[11.5px] text-neutral-500">
-        <span className={`inline-flex items-center gap-1 ${overdue ? 'text-brand-600 font-medium' : ''}`}><CalendarDays size={12} />{date(d.expectedCloseDate, { day: 'numeric', month: 'short' })}</span>
+        <span className={`inline-flex items-center gap-1 whitespace-nowrap ${overdue ? 'text-brand-600 font-medium' : ''}`}><CalendarDays size={12} />{date(d.expectedCloseDate, { day: 'numeric', month: 'short' })}</span>
         {d.devices > 0 && <span className="inline-flex items-center gap-1"><Cpu size={12} />{d.devices}</span>}
-        <span className="ml-auto">{d.probability}%</span>
+        {p.total > 0 && <span className="inline-flex items-center gap-1" title="Stage checklist"><CheckSquare size={12} />{p.done}/{p.total}</span>}
+        <span className={`ml-auto ${health === 'late' ? 'text-red-600 font-medium' : ''}`}>{health === 'late' ? (d.nextStepAt ? 'Overdue' : 'No next step') : `${d.probability}%`}</span>
       </div>
     </Link>
+  );
+}
+
+/** Every open lead, left of Discovery, so nothing that arrived is out of sight. Start deal moves it on. */
+function LeadsLane({ leads, onStarted }) {
+  const toast = useToast();
+  const { can } = useAuth();
+  const start = async (e, l) => {
+    e.preventDefault();
+    try {
+      await api.post(`/leads/${l._id}/convert`, {});
+      toast(`Deal started for ${l.company || l.firstName}`);
+      onStarted();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  return (
+    <div className="w-[240px] shrink-0 rounded-xl flex flex-col max-h-[calc(100vh-220px)] bg-white border border-dashed border-neutral-300">
+      <div className="px-3 pt-3 pb-2">
+        <div className="flex items-center gap-2"><Inbox size={14} className="text-neutral-500" /><span className="text-[13px] font-semibold">New leads</span><span className="text-[12px] text-neutral-500">{leads.length}</span></div>
+        <div className="text-[11.5px] text-neutral-500 mt-1">Not on the pipeline yet. Start a deal when they are worth pursuing.</div>
+      </div>
+      <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-2 scrollbar-thin">
+        {leads.map((l) => {
+          const late = !l.nextFollowUpAt || new Date(l.nextFollowUpAt) < new Date();
+          return (
+            <Link key={l._id} to={`/leads/${l._id}`} className="block rounded-lg border border-neutral-200 border-l-4 p-2.5 hover:border-neutral-400" style={{ borderLeftColor: late ? HEALTH.late.color : HEALTH.current.color }}>
+              <div className="text-[13px] font-medium truncate flex items-center gap-1">{l.returning && <RotateCcw size={12} className="text-brand-600" />}{l.company || `${l.firstName} ${l.lastName || ''}`}</div>
+              <div className="text-[11.5px] text-neutral-500 truncate">{l.company ? `${l.firstName} ${l.lastName || ''}` : 'Individual'}{l.useCases?.[0] ? ` · ${l.useCases[0]}` : ''}</div>
+              <div className="flex items-center justify-between mt-1.5 text-[11px]">
+                <span className="rounded bg-neutral-100 px-1.5 py-0.5">{LEAD_STATUS_LABEL[l.status]}</span>
+                {can('leads', 'convert') && <button onClick={(e) => start(e, l)} className="inline-flex items-center gap-0.5 text-blue-700 font-medium hover:underline">Start deal <ArrowRight size={11} /></button>}
+              </div>
+            </Link>
+          );
+        })}
+        {!leads.length && <div className="text-[12px] text-neutral-400 px-1 py-3">No open leads.</div>}
+      </div>
+    </div>
   );
 }
 
@@ -103,6 +150,7 @@ function Board({ owner }) {
   return (
     <>
       <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-thin -mx-4 px-4 lg:mx-0 lg:px-0">
+        <LeadsLane leads={data.leads || []} onStarted={reload} />
         {data.columns.map((c) => (
           <div key={c.key} onDragOver={(e) => { e.preventDefault(); setOver(c.key); }} onDragLeave={() => setOver(null)} onDrop={(e) => onDrop(e, c.key)}
             className={`w-[272px] shrink-0 rounded-xl flex flex-col max-h-[calc(100vh-220px)] transition ${over === c.key ? 'bg-brand-50 ring-2 ring-brand-200' : 'bg-neutral-100/80'}`}>
@@ -116,7 +164,7 @@ function Board({ owner }) {
               <div className="text-[12px] text-neutral-600 mt-1 tabular-nums">{inr(c.value, { compact: true })}{c.mrr > 0 && <span className="text-neutral-400"> · {inr(c.mrr, { compact: true })}/mo</span>}</div>
             </div>
             <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-2 scrollbar-thin min-h-[80px]">
-              {c.deals.map((d) => <DealCard key={d._id} d={d} onDragStart={onDragStart} />)}
+              {c.deals.map((d) => <DealCard key={d._id} d={d} onDragStart={onDragStart} stages={stages} />)}
             </div>
           </div>
         ))}
