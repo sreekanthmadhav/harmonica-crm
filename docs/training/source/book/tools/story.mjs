@@ -206,7 +206,7 @@ await step('21-reply', async () => {
 });
 
 await step('23-negotiation', async () => {
-  await logDeal({ type: 'Call', outcome: 'Spoke to them', text: 'Call with Ravi and Suresh. They confirmed receipt. Asked for 10% off the platform plan and 50% advance, 50% on commissioning. Agreed 5% off and the payment split. PO expected next week.', ticks: ['Quote built', 'Customer confirmed'], stage: 'Negotiation', next: 'Collect the PO from Suresh', when: 'Next week' });
+  await logDeal({ type: 'Call', outcome: 'Spoke to them', text: 'Call with Ravi and Suresh. They confirmed receipt. Asked for 10% off the platform plan. We held the price and agreed 50% advance, 50% on commissioning. PO expected next week.', ticks: ['Quote built', 'Customer confirmed'], stage: 'Negotiation', next: 'Collect the PO from Suresh', when: 'Next week' });
   await shot('23-negotiation-logcall');
   await saveCall();
   await shot('24-deal-negotiation');
