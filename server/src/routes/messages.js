@@ -8,7 +8,7 @@ import { notFound, badRequest } from '../utils/httpError.js';
 import { processDueMessages } from '../automation/worker.js';
 import { cancelPendingFor } from '../automation/engine.js';
 import { CHANNELS } from '../config/pipeline.js';
-import { ROLES } from '../config/roles.js';
+import { scopeOf } from '../config/roles.js';
 import { resolveCompanyForCreate } from '../middleware/company.js';
 import { autoTick } from '../services/salesFlow.js';
 
@@ -16,7 +16,7 @@ const router = Router();
 const id = (x) => x?._id || x;
 
 async function visibleRecordFilter(user) {
-  if (ROLES[user.role].scope === 'all') return {};
+  if (scopeOf(user) === 'all') return {};
   const scope = await scopeFilter(user);
   const [leads, contacts] = await Promise.all([Lead.find(scope).distinct('_id'), Contact.find(scope).distinct('_id')]);
   return { $or: [{ lead: { $in: leads } }, { contact: { $in: contacts } }, { createdBy: user._id }] };

@@ -4,7 +4,7 @@ import { useFetch } from '../api/hooks.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { RecordDrawer } from '../components/RecordForm.jsx';
 import { Avatar, Badge, PageHeader, PageLoader, Tabs } from '../components/ui.jsx';
-import { userFields } from '../lib/schemas.js';
+import { userFields, grantsField, roleHasGrant } from '../lib/schemas.js';
 import { ROLE_STYLE } from '../lib/constants.js';
 import { inr, relative, titleCase } from '../lib/format.js';
 import { CompanyTag } from '../components/CompanySwitcher.jsx';
@@ -35,13 +35,16 @@ function Matrix({ meta }) {
           ))}
         </tbody>
       </table>
-      <div className="px-4 py-3 text-[12px] text-neutral-500">Permissions live in <code className="bg-neutral-100 px-1 rounded">server/src/config/roles.js</code>. Change them there; the API and this screen both follow it.</div>
+      <div className="px-4 py-3 text-[12px] text-neutral-500">Permissions live in <code className="bg-neutral-100 px-1 rounded">server/src/config/roles.js</code>. Change them there; the API and this screen both follow it. To let one person do more than their role, open them in People and tick extra permissions.</div>
     </div>
   );
 }
 
 export default function Team() {
-  const { meta, can } = useAuth();
+  const { meta, can, session } = useAuth();
+  const grantor = ['director', 'admin'].includes(session?.user?.role);
+  const fields = grantor ? [...userFields.slice(0, -1), grantsField, userFields[userFields.length - 1]] : userFields;
+  const extras = (u) => (u.grants || []).filter((g) => meta.grants?.[g] && !roleHasGrant(meta, u.role, g));
   const [tab, setTab] = useState('people');
   const [editing, setEditing] = useState(null);
   const { data, loading, reload } = useFetch('/users');
@@ -72,14 +75,20 @@ export default function Team() {
                 <span className="text-neutral-500">Last sign-in</span><span className="text-right">{u.lastLoginAt ? relative(u.lastLoginAt) : 'never'}</span>
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 pt-3 border-t border-neutral-100">{['director', 'admin'].includes(u.role) || !u.companies?.length ? <span className="text-[12px] text-neutral-500">All companies</span> : u.companies.map((c) => <CompanyTag key={c._id} company={c} />)}</div>
+              {extras(u).length > 0 && (
+                <div className="mt-3 pt-3 border-t border-neutral-100">
+                  <div className="text-[11px] uppercase tracking-wide text-neutral-500 mb-1.5">Also allowed</div>
+                  <div className="flex flex-wrap gap-1.5">{extras(u).map((g) => <span key={g} className="text-[11.5px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">{meta.grants[g].label}</span>)}</div>
+                </div>
+              )}
               {!u.active && <div className="mt-3 text-[12px] text-brand-700 flex items-center gap-1"><Check size={12} /> Disabled</div>}
             </button>
           ))}
         </div>
       )}
-      <RecordDrawer open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?._id ? `Edit ${editing.name}` : 'Add user'} endpoint="/users" fields={userFields} record={editing?._id ? editing : null}
+      <RecordDrawer open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?._id ? `Edit ${editing.name}` : 'Add user'} endpoint="/users" fields={fields} record={editing?._id ? editing : null}
         defaults={{ role: 'sales', active: true, avatarColor: '#2563eb' }} onSaved={reload}
-        transform={(b) => { if (!b.password) delete b.password; if (!b.manager) b.manager = null; b.companies = (b.companies || []).map((c) => c?._id || c); return b; }} />
+        transform={(b) => { if (!b.password) delete b.password; if (!b.manager) b.manager = null; b.companies = (b.companies || []).map((c) => c?._id || c); if (!grantor) delete b.grants; else b.grants = (b.grants || []).filter((g) => !roleHasGrant(meta, b.role, g)); return b; }} />
     </div>
   );
 }

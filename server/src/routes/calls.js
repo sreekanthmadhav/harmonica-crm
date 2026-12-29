@@ -68,7 +68,7 @@ router.post(
       let status = input.leadStatus;
       // Speaking to a new lead makes it Contacted without anyone having to remember.
       if (!status && lead.status === 'new' && input.outcome === 'connected') status = 'contacted';
-      if (status && status !== lead.status && can(user.role, 'leads', 'update')) lead.status = status;
+      if (status && status !== lead.status && can(user, 'leads', 'update')) lead.status = status;
       if (input.nextStepAt !== undefined) lead.nextFollowUpAt = input.nextStepAt || undefined;
       const closed = ['unqualified', 'converted'].includes(lead.status);
       const assignee = closed ? null : await assigneeFor(lead);
@@ -85,7 +85,7 @@ router.post(
       firm: deal.firm, type: input.type, subject: `${TYPE_LABEL[input.type]}: ${outcomeText}`, notes: input.notes, outcome: input.outcome,
       done: true, completedAt: new Date(), deal: deal._id, account: deal.account, contact: deal.contact, owner: user._id, createdBy: user._id,
     });
-    const canEdit = can(user.role, 'deals', 'update');
+    const canEdit = can(user, 'deals', 'update');
     if (canEdit) {
       for (const item of input.checks || []) await setCheck(deal, deal.stage, item, true, user);
       if (input.stage && input.stage !== deal.stage) await moveDealStage(deal, input.stage, { lostReason: input.lostReason, user });

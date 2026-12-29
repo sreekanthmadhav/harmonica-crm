@@ -101,6 +101,72 @@ export const GROUP_ROLES = ['director', 'admin'];
 
 export const ROLE_KEYS = Object.keys(ROLES);
 
-export function can(role, resource, action) {
-  return Boolean(PERMISSIONS[role]?.[resource]?.includes(action));
+/**
+ * Extra permissions an admin or director can switch on for one person, on top of their role.
+ * A small team can let one person do several jobs (for example Marketing also starting deals),
+ * and switch them off again as the team grows, without changing anyone's role.
+ * Each grant adds actions; it never takes any away. Scope grants widen which records the person sees.
+ */
+export const GRANTS = {
+  start_deals: {
+    label: 'Start deals from leads',
+    hint: 'Turn a qualified lead into a deal in the pipeline',
+    permissions: { leads: ['read', 'update', 'convert'], deals: RW, accounts: RW, contacts: RW },
+  },
+  deals: {
+    label: 'Work on deals and the pipeline',
+    hint: 'Move deals between stages, edit values, log won or lost',
+    permissions: { deals: RW, accounts: RW, contacts: RW },
+  },
+  leads: {
+    label: 'Add and work on leads',
+    hint: 'Create leads, change their status and import lead lists',
+    permissions: { leads: RW, contacts: RW },
+  },
+  campaigns: { label: 'Create and launch campaigns', hint: 'Campaigns to a list of contacts', permissions: { campaigns: ALL } },
+  automations: { label: 'Manage automations', hint: 'Follow-up sequences that send by themselves', permissions: { automations: ALL } },
+  products: { label: 'Add and change products and prices', hint: 'The product and price list used in deals', permissions: { products: ALL } },
+  subscriptions: { label: 'Manage subscriptions and renewals', hint: 'After-sale subscriptions', permissions: { subscriptions: RW } },
+  scripts: { label: 'Publish call scripts', hint: 'Make a script version the one the team uses', permissions: { scripts: [...RW, 'publish'] } },
+  export: {
+    label: 'Export data',
+    hint: 'Download leads, accounts, contacts and deals as files',
+    permissions: { leads: ['export'], accounts: ['export'], contacts: ['export'], deals: ['export'] },
+  },
+  reports: { label: 'See reports', hint: 'Dashboard numbers and reports', permissions: { reports: R } },
+  see_team: { label: "See their team's records", hint: 'Records of the people who report to them', scope: 'team' },
+  see_all: { label: "See everyone's records", hint: 'Every lead and deal, not only their own', scope: 'all' },
+};
+export const GRANT_KEYS = Object.keys(GRANTS);
+
+const SCOPE_RANK = { own: 0, team: 1, all: 2 };
+const grantsOf = (user) => (user?.grants || []).filter((g) => GRANTS[g]);
+
+/** Which records a person sees: the wider of their role's scope and any scope grant. */
+export function scopeOf(user) {
+  let scope = ROLES[user?.role]?.scope || 'own';
+  for (const g of grantsOf(user)) {
+    const s = GRANTS[g].scope;
+    if (s && SCOPE_RANK[s] > SCOPE_RANK[scope]) scope = s;
+  }
+  return scope;
+}
+
+/** A person's permissions: their role's, plus every extra permission switched on for them. */
+export function permissionsFor(user) {
+  const base = PERMISSIONS[user?.role] || {};
+  const out = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, [...v]]));
+  for (const g of grantsOf(user)) {
+    for (const [res, acts] of Object.entries(GRANTS[g].permissions || {})) {
+      out[res] = [...new Set([...(out[res] || []), ...acts])];
+    }
+  }
+  return out;
+}
+
+/** can(user, resource, action) checks the person (role plus extras); can('sales', ...) checks a bare role. */
+export function can(subject, resource, action) {
+  if (typeof subject === 'string') return Boolean(PERMISSIONS[subject]?.[resource]?.includes(action));
+  if (!subject?.grants?.length) return Boolean(PERMISSIONS[subject?.role]?.[resource]?.includes(action));
+  return Boolean(permissionsFor(subject)[resource]?.includes(action));
 }

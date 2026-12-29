@@ -716,3 +716,37 @@ test('hand a call up the team: it lands in their day, and missed calls are escal
   // A sales executive's team check only shows themselves.
   assert.deepEqual((await call('sales', 'GET', '/team')).body.data.map((t) => t.name), ['Vivek Krishnan']);
 });
+
+test('extra permissions let one person do more than their role, and only an admin or director sets them', async () => {
+  const users = (await call('director', 'GET', '/users')).body.data;
+  const neha = users.find((u) => u.email === 'marketing@harmonica.local');
+  const lead = (await call('marketing', 'POST', '/leads', { firstName: 'Grant', company: 'Grant Works', email: 'g@example.com' })).body;
+  assert.equal((await call('marketing', 'POST', `/leads/${lead._id}/convert`, {})).status, 403);
+  // A BDM may not hand out permissions; marketing may not give itself any.
+  assert.equal((await call('bdm', 'PATCH', `/users/${neha._id}`, { grants: ['start_deals'] })).status, 403);
+  assert.equal((await call('director', 'PATCH', `/users/${neha._id}`, { grants: ['nonsense'] })).status, 400);
+  const saved = await call('director', 'PATCH', `/users/${neha._id}`, { grants: ['start_deals', 'products'] });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.grants, ['start_deals', 'products']);
+  assert.equal(saved.body.grantLog.at(-1).added.length, 2);
+  const me = (await call('marketing', 'GET', '/auth/me')).body;
+  assert.ok(me.permissions.leads.includes('convert') && me.permissions.deals.includes('update') && me.permissions.products.includes('delete'));
+  assert.ok(me.permissions.leads.includes('delete'), 'the role keeps what it had');
+  const conv = await call('marketing', 'POST', `/leads/${lead._id}/convert`, {});
+  assert.equal(conv.status, 200);
+  assert.equal((await call('marketing', 'PATCH', `/deals/${conv.body.deal._id}`, { probability: 40 })).status, 200);
+  const bell = (await call('marketing', 'GET', '/notifications')).body.data;
+  assert.ok(bell.some((n) => n.kind === 'access' && /start deals/.test(n.body)));
+  // Scope grants widen what an 'own' role sees.
+  const arjun = users.find((u) => u.email === 'sales3@harmonica.local');
+  const before = (await call('sales3', 'GET', '/leads?limit=500')).body.total;
+  await call('director', 'PATCH', `/users/${arjun._id}`, { grants: ['see_all'] });
+  assert.ok((await call('sales3', 'GET', '/leads?limit=500')).body.total > before);
+  assert.equal((await call('sales3', 'GET', '/auth/me')).body.role.scope, 'all');
+  // Switched off again: back to the role alone.
+  const off = await call('director', 'PATCH', `/users/${neha._id}`, { grants: [] });
+  assert.deepEqual(off.body.grantLog.at(-1).removed, ['start_deals', 'products']);
+  const other = (await call('marketing', 'POST', '/leads', { firstName: 'Grant2', company: 'Grant Two', email: 'g2@example.com' })).body;
+  assert.equal((await call('marketing', 'POST', `/leads/${other._id}/convert`, {})).status, 403);
+  await call('director', 'PATCH', `/users/${arjun._id}`, { grants: [] });
+});

@@ -71,6 +71,24 @@ export function FieldInput({ field, value, onChange, values }) {
       );
     case 'multi':
       return <MultiChips options={options || []} value={value || []} onChange={onChange} />;
+    case 'checklist':
+      return (
+        <div className="rounded-lg border border-neutral-200 divide-y divide-neutral-100">
+          {(options || []).map((o) => {
+            const on = o.included || (value || []).includes(o.value);
+            return (
+              <label key={o.value} className={`flex items-start gap-3 px-3 py-2 ${o.included ? 'opacity-60' : 'cursor-pointer hover:bg-neutral-50'}`}>
+                <input type="checkbox" className="h-4 w-4 mt-0.5 accent-brand-600" checked={on} disabled={o.included}
+                  onChange={(e) => onChange(e.target.checked ? [...(value || []), o.value] : (value || []).filter((x) => x !== o.value))} />
+                <span className="min-w-0">
+                  <span className="block text-sm text-neutral-800">{o.label}{o.included && <span className="ml-2 text-[11px] text-neutral-500">already in their role</span>}</span>
+                  {o.hint && <span className="block text-[12px] text-neutral-500">{o.hint}</span>}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      );
     case 'tags':
       return <input className="input" value={(value || []).join(', ')} onChange={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="comma, separated" />;
     case 'checkbox':

@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { Lead, Account, Contact, Deal, Activity, Message } from '../models/index.js';
 import { scopeFilter, recordScope } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { can, ROLES, PERMISSIONS } from '../config/roles.js';
+import { can, ROLES, PERMISSIONS, GRANTS, scopeOf } from '../config/roles.js';
 import * as pipeline from '../config/pipeline.js';
 import { TRIGGER_EVENTS } from '../models/Automation.js';
 import { SOURCE_LABELS } from '../seed/setup.js';
@@ -16,6 +16,7 @@ router.get('/meta', (_req, res) => {
   res.json({
     roles: ROLES,
     permissions: PERMISSIONS,
+    grants: GRANTS,
     leadStatuses: pipeline.LEAD_STATUSES,
     leadStatusLabels: pipeline.LEAD_STATUS_LABELS,
     callOutcomes: pipeline.CALL_OUTCOMES,
@@ -41,7 +42,7 @@ router.get(
     if (q.length < 2) return res.json({ results: [] });
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     const scope = await scopeFilter(req.user);
-    const role = req.user.role;
+    const role = req.user;
     const jobs = [];
     if (can(role, 'leads', 'read')) jobs.push(Lead.find({ ...scope, ...req.companyFilter, $or: [{ firstName: rx }, { lastName: rx }, { company: rx }, { email: rx }, { phone: rx }] }).limit(6).then((r) => r.map((x) => ({ kind: 'lead', id: x._id, title: x.name, subtitle: x.company }))));
     if (can(role, 'accounts', 'read')) jobs.push(Account.find({ ...scope, $or: [{ name: rx }, { 'address.city': rx }] }).limit(6).then((r) => r.map((x) => ({ kind: 'account', id: x._id, title: x.name, subtitle: x.industry }))));
@@ -58,7 +59,7 @@ router.get(
     const { kind, id } = req.params;
     const Model = { lead: Lead, account: Account, contact: Contact, deal: Deal }[kind];
     if (!Model || !mongoose.isValidObjectId(id)) throw badRequest('Bad record');
-    if (!can(req.user.role, `${kind}s`, 'read')) throw forbidden();
+    if (!can(req.user, `${kind}s`, 'read')) throw forbidden();
     const scope = ['lead', 'deal'].includes(kind) ? await recordScope(req.user) : await scopeFilter(req.user);
     if (!(await Model.exists({ _id: id, ...scope, ...(['lead', 'deal'].includes(kind) ? req.companyFilter : {}) }))) throw notFound();
     const [activities, messages] = await Promise.all([

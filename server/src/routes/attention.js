@@ -4,7 +4,7 @@ import { HANDOFF_RULES } from '../config/handoffs.js';
 import { maybeRunEscalations } from '../services/handoffs.js';
 import { scopeFilter } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { can, ROLES } from '../config/roles.js';
+import { can, scopeOf } from '../config/roles.js';
 import { CARE_RULES } from '../seed/profiles.js';
 
 /**
@@ -37,7 +37,7 @@ export async function buildRadar(req) {
   const now = Date.now();
   const scope = await scopeFilter(req.user);
   const cf = req.companyFilter;
-  const role = req.user.role;
+  const role = req.user;
   const pop = [{ path: 'owner', select: 'name' }, { path: 'firm', select: 'name shortName brandColor' }];
   const sections = [];
   const add = (key, title, hint, severity, items) => sections.push({ key, title, hint, severity, count: items.length, items: items.slice(0, LIMIT) });
@@ -55,7 +55,7 @@ export async function buildRadar(req) {
     })));
   }
   // Managers: people with calls waiting who have not opened the CRM for a few days.
-  if (ROLES[role]?.scope !== 'own') {
+  if (scopeOf(role) !== 'own') {
     const quiet = new Date(now - HANDOFF_RULES.inactiveDays * DAY);
     const people = await User.find({ active: true, ...(scope.owner ? { _id: { $in: scope.owner.$in || [scope.owner] } } : {}), $and: [{ $or: [{ lastSeenAt: { $lt: quiet } }, { lastSeenAt: null }] }] }).select('name avatarColor lastSeenAt lastLoginAt').lean();
     const waiting = new Map((await Activity.aggregate([{ $match: { owner: { $in: people.map((p) => p._id) }, done: false, role: 'next_step' } }, { $group: { _id: '$owner', n: { $sum: 1 } } }])).map((r) => [String(r._id), r.n]));
@@ -70,7 +70,7 @@ export async function buildRadar(req) {
     const [returning, unassigned, untouched, noFollow] = await Promise.all([
       Lead.find({ ...base, returning: true }).populate(pop).sort('-createdAt').lean(),
       // Unassigned leads go to managers (team or all scope), who assign them.
-      Object.keys(scope).length && ROLES[role]?.scope === 'own' ? [] : Lead.find({ ...cf, status: OPEN_LEAD, owner: null, createdAt: { $lt: new Date(now - RULES.unassignedLeadHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
+      Object.keys(scope).length && scopeOf(role) === 'own' ? [] : Lead.find({ ...cf, status: OPEN_LEAD, owner: null, createdAt: { $lt: new Date(now - RULES.unassignedLeadHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
       Lead.find({ ...base, $and: [{ owner: { $ne: null } }], status: 'new', createdAt: { $lt: new Date(now - RULES.firstContactHours * 3600_000) } }).populate(pop).sort('createdAt').lean(),
       Lead.find({ ...base, status: { $in: ['contacted', 'qualified'] }, $or: [{ nextFollowUpAt: null }, { nextFollowUpAt: { $lt: new Date(now) } }] }).populate(pop).sort('nextFollowUpAt').lean(),
     ]);

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { ROLE_KEYS } from '../config/roles.js';
+import { ROLE_KEYS, GRANT_KEYS } from '../config/roles.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -8,6 +8,10 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLE_KEYS, default: 'sales', index: true },
+    // Extra permissions on top of the role, switched on by an admin or director (see GRANTS in config/roles.js).
+    grants: [{ type: String, enum: GRANT_KEYS }],
+    // Who switched extra permissions on or off, and when.
+    grantLog: [{ _id: false, at: Date, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, added: [String], removed: [String] }],
     title: String,
     phone: String,
     territory: String,

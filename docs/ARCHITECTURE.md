@@ -61,6 +61,15 @@ client/  React 18 + Vite + Tailwind  ──/api──▶  server/  Express + Mon
 
 `authorize(resource, action)` guards each route, and `scopeFilter(user)` is merged into every query on owned records,
 so a sales executive cannot read or edit someone else's lead even by guessing its id. Sales users cannot re-assign owners.
+
+**Extra permissions per person.** A small team often has one person doing several jobs, for example Marketing who also
+starts deals. `GRANTS` in the same file lists switches an admin or director can tick for one person in
+Team & roles → edit person: start deals, work on deals, add leads, campaigns, automations, products and prices,
+subscriptions, publishing scripts, export, reports, and seeing the team's or everyone's records. They are stored in
+`User.grants`. Each grant only adds; it never removes what the role allows. `can(user, …)`, `scopeOf(user)` and
+`permissionsFor(user)` combine the role with the grants, and `/auth/me` sends the combined set, so the UI follows
+without changes. Every change is kept in `User.grantLog` (who, when, what was added or removed), and the person gets
+a note in the bell. As the team grows, untick the grants instead of changing roles.
 The client reads the same matrix from `/api/meta` to hide menus and buttons; the server is what enforces it.
 
 ## Automations
